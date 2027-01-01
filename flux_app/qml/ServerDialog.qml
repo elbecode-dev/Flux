@@ -41,7 +41,7 @@ Popup {
 
     Overlay.modal: Rectangle {
         radius: root.cornerRadius
-        color: "#b0050812"
+        color: Theme.overlay
     }
     background: Rectangle {
         radius: Theme.radiusCard

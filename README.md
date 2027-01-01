@@ -56,6 +56,9 @@ The grade is about **bufferbloat**: how much longer a ping takes while the line 
 
 *All screenshots show made-up sample data.*
 
+<img src="docs/images/en/themes.webp" alt="Flux in the themes Ocean, Forest and Rose, and in light with Amber"><br>
+**Four outfits:** Ocean, Forest, Rose and a light Amber. Pick yours behind the slider button in the title bar.
+
 ## 🕵️ Honest results
 
 A speed test is easily fooled. Flux tries not to be.
@@ -74,7 +77,8 @@ A speed test is easily fooled. Flux tries not to be.
 
 **And a few more nice touches:**
 
-- 🌍 **Speaks English and German:** it follows your system, and you can switch in the About dialog.
+- 🌍 **Speaks English and German:** it follows your system, and you can switch in the settings.
+- 🎨 **Your colors:** light, dark or like your system, plus six color themes. The same droplet in new outfits.
 - 📋 **Brag in one line:** `Flux · CF·FRA · ↓ 205 Mbps · ↑ 38.4 Mbps · 13.8 ms · Bufferbloat A`
 - 📏 **Before and after:** click a history entry and it stays in the graph as a reference line. New router, new cable, new excuses.
 - 🔢 **Mbps or MB/s:** click the download or upload card to switch.
@@ -163,6 +167,8 @@ No. Every test drop is fully recycled.
   "plan_download_mbps": 250,
   "plan_upload_mbps": 40,
   "language": "auto",
+  "appearance": "dark",
+  "color_theme": "aurora",
   "isp_lookup": true,
   "custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
 }

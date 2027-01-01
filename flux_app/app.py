@@ -12,16 +12,23 @@ from PyQt6.QtCore import (
     QLocale, QObject, QStandardPaths, QThread, QTimer, QTranslator, QUrl, pyqtProperty,
     pyqtSignal, pyqtSlot,
 )
-from PyQt6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication, QIcon
+from PyQt6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication, QIcon, QPalette
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuickControls2 import QQuickStyle
 
-from . import __version__, custom, engine, i18n, netinfo, netmeta, probes, report
-from .config import Config
+from . import __version__, custom, desktop, engine, i18n, netinfo, netmeta, probes, report
+from .config import APPEARANCES, COLOR_THEMES, Config
 from .history import HistoryModel
 from .i18n import tr
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _desktop_accent() -> str:
+    """Akzentfarbe des Desktops als »#rrggbb«, leer wo keine bekannt ist."""
+    if sys.platform == "win32":
+        return QGuiApplication.palette().color(QPalette.ColorRole.Accent).name()
+    return desktop.kde_accent()
 
 
 class Translator(QTranslator):
@@ -141,6 +148,7 @@ class Controller(QObject):
     toast = pyqtSignal(str, str)  # (Meldung, Ordner zum Öffnen oder leer)
     serverAdded = pyqtSignal(str)  # Fehlermeldung, leer bei Erfolg
     languageChanged = pyqtSignal()
+    themeChanged = pyqtSignal()
 
     def __init__(self):
         super().__init__()
@@ -149,6 +157,7 @@ class Controller(QObject):
         i18n.set_language(i18n.resolve(self._config.language, QLocale.system().uiLanguages()))
         self._translator = Translator(self)
         QGuiApplication.installTranslator(self._translator)
+        self._desktop_accent = _desktop_accent()
         self._reference = (0.0, -1.0, -1.0, "")  # (Zeitstempel, Download, Upload, Beschriftung)
         self._network = netinfo.active_connection()
         self._loaded = {"down": -1.0, "up": -1.0}
@@ -218,6 +227,18 @@ class Controller(QObject):
     @pyqtProperty(str, notify=languageChanged)
     def language(self):
         return i18n.language()
+
+    @pyqtProperty(str, notify=themeChanged)
+    def appearance(self):
+        return self._config.appearance
+
+    @pyqtProperty(str, notify=themeChanged)
+    def colorTheme(self):
+        return self._config.color_theme
+
+    @pyqtProperty(str, notify=themeChanged)
+    def desktopAccent(self):
+        return self._desktop_accent
 
     @pyqtProperty(str, notify=unitChanged)
     def unit(self):
@@ -370,6 +391,23 @@ class Controller(QObject):
         for signal_ in (self.changed, self.serversChanged, self.serverIndexChanged,
                         self.networkChanged, self.netInfoChanged, self.unitChanged):
             signal_.emit()
+
+    @pyqtSlot(str)
+    def setAppearance(self, value: str) -> None:
+        if value in APPEARANCES:
+            self._config.set_appearance(value)
+            self.themeChanged.emit()
+
+    @pyqtSlot(str)
+    def setColorTheme(self, value: str) -> None:
+        if value in COLOR_THEMES:
+            self._config.set_color_theme(value)
+            self.themeChanged.emit()
+
+    @pyqtSlot()
+    def refreshDesktopAccent(self) -> None:
+        self._desktop_accent = _desktop_accent()
+        self.themeChanged.emit()
 
     # --- Kopieren, Export, Netzinfo -------------------------------------------
 

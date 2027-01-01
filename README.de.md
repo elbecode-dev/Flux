@@ -56,6 +56,9 @@ Die Note gilt dem **Bufferbloat**: wie viel länger ein Ping braucht, während d
 
 *Alle Screenshots zeigen erfundene Beispieldaten.*
 
+<img src="docs/images/themes.webp" alt="Flux in den Themes Ozean, Wald und Rose sowie hell mit Bernstein"><br>
+**Vier Outfits:** Ozean, Wald, Rose und ein helles Bernstein. Deins wählst du über den Regler-Knopf in der Titelleiste.
+
 ## 🕵️ Ehrliche Ergebnisse
 
 Ein Speedtest lässt sich leicht täuschen. Flux gibt sich Mühe, es nicht zu sein.
@@ -74,7 +77,8 @@ Ein Speedtest lässt sich leicht täuschen. Flux gibt sich Mühe, es nicht zu se
 
 **Und noch ein paar Kleinigkeiten:**
 
-- 🌍 **Spricht Deutsch und Englisch:** wie dein System, umschaltbar im Über-Dialog.
+- 🌍 **Spricht Deutsch und Englisch:** wie dein System, umschaltbar in den Einstellungen.
+- 🎨 **Deine Farben:** hell, dunkel oder wie dein System, dazu sechs Farbthemen. Derselbe Tropfen in neuen Outfits.
 - 📋 **Angeben in einer Zeile:** `Flux · CF·FRA · ↓ 205 Mbps · ↑ 38.4 Mbps · 13.8 ms · Bufferbloat A`
 - 📏 **Vorher und nachher:** Ein Klick auf einen Eintrag im Verlauf lässt ihn als Referenzlinie im Graphen stehen. Neuer Router, neues Kabel, neue Ausreden.
 - 🔢 **Mbps oder MB/s:** Ein Klick auf die Download- oder Upload-Karte wechselt.
@@ -160,6 +164,8 @@ Nein. Jeder Testtropfen wird vollständig wiederverwertet.
   "plan_download_mbps": 250,
   "plan_upload_mbps": 40,
   "language": "auto",
+  "appearance": "dark",
+  "color_theme": "aurora",
   "isp_lookup": true,
   "custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
 }

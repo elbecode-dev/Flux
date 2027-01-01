@@ -11,7 +11,8 @@ ApplicationWindow {
     readonly property bool downloading: backend.running && backend.phase === "download"
     readonly property bool uploading: backend.running && backend.phase === "upload"
     readonly property bool hasResult: !backend.running && backend.download >= 0
-    readonly property string unitHint: qsTr("<span style='color:#9aa6c0'>Klick: zwischen Mbps und MB/s wechseln</span>")
+    readonly property string unitHint: qsTr("<span style='color:%1'>Klick: zwischen Mbps und MB/s wechseln</span>")
+        .arg(Theme.muted)
 
     readonly property string downloadTip: {
         if (!hasResult)
@@ -27,13 +28,14 @@ ApplicationWindow {
     }
     readonly property string bloatTip: backend.bufferbloat === "" ? "" : qsTr(
         "<b>Bufferbloat %1</b>: Der Ping steigt unter Last um %2 ms (%3 → %4 ms).<br>"
-        + "<span style='color:#9aa6c0'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>")
+        + "<span style='color:%5'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>")
         .arg(backend.bufferbloat).arg(Theme.format(backend.bufferbloatDelta))
         .arg(Theme.format(backend.ping)).arg(Theme.format(backend.loadedPing))
+        .arg(Theme.muted)
 
     // Start-Knopf und Graph geben nach, wenn das Fenster niedrig ist.
     readonly property int startSize: Math.max(140, Math.min(184, height - 652))
-    readonly property bool popupOpen: about.opened || serverDialog.opened || picker.popupOpen
+    readonly property bool popupOpen: about.opened || settings.opened || serverDialog.opened || picker.popupOpen
                                       || historyView.menuOpen
     // Die Leertaste gehört dem Test, außer ein anderes Element hat den Tastaturfokus.
     readonly property bool spaceFree: {
@@ -54,6 +56,10 @@ ApplicationWindow {
         framed: window.framed
         headerHeight: titleBar.height
     }
+
+    Binding { target: Theme; property: "appearance"; value: window.backend.appearance }
+    Binding { target: Theme; property: "scheme"; value: window.backend.colorTheme }
+    Binding { target: Theme; property: "desktopAccent"; value: window.backend.desktopAccent }
 
     Shortcut {
         sequences: [StandardKey.Quit]
@@ -96,11 +102,17 @@ ApplicationWindow {
         anchors.right: parent.right
         appWindow: window
         onAboutRequested: about.open()
+        onSettingsRequested: settings.open()
         mood: window.backend.running ? "busy" : window.backend.resultReady ? "happy" : "calm"
     }
 
     About {
         id: about
+        cornerRadius: window.framed ? 12 : 0
+    }
+
+    SettingsDialog {
+        id: settings
         backend: window.backend
         cornerRadius: window.framed ? 12 : 0
     }

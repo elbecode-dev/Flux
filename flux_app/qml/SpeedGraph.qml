@@ -14,6 +14,10 @@ Card {
     readonly property bool hasReference: backend.refTs > 0
     readonly property real yMax: Math.max(peak, backend.refDownload, backend.refUpload, planDown, planUp, 1) * 1.08
 
+    // Das Canvas zeichnet nicht von selbst neu, wenn das Thema wechselt.
+    readonly property string paintColors: [Theme.down, Theme.up, Theme.border].join()
+
+    onPaintColorsChanged: canvas.requestPaint()
     onYMaxChanged: canvas.requestPaint()
 
     Connections {

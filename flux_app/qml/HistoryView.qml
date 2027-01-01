@@ -143,7 +143,7 @@ Card {
                     if (model.loaded >= 0)
                         text += "<br>" + qsTr("Ping unter Last %1 ms · Bufferbloat <b>%2</b>")
                             .arg(Theme.format(model.loaded)).arg(model.bloat);
-                    return text + "<br><span style='color:#9aa6c0'>"
+                    return text + "<br><span style='color:" + Theme.muted + "'>"
                         + (selected ? qsTr("Klick: Referenz entfernen") : qsTr("Klick: als Referenz im Graph")) + "</span>";
                 }
                 onClicked: root.referenceRequested(model.ts, model.down, model.up, model.date)

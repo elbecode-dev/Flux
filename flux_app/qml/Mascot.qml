@@ -40,9 +40,9 @@ Item {
                     y1: 12
                     x2: 78
                     y2: 92
-                    GradientStop { position: 0; color: "#7ff5d6" }
-                    GradientStop { position: 0.5; color: "#2cc4de" }
-                    GradientStop { position: 1; color: "#8f7dff" }
+                    GradientStop { position: 0; color: Theme.mascot[0] }
+                    GradientStop { position: 0.5; color: Theme.mascot[1] }
+                    GradientStop { position: 1; color: Theme.mascot[2] }
                 }
                 PathSvg {
                     path: "M22 12 C44 6 68 15 79 34 C86 44 89 52 89 61 C89 79 73 92 53 92"
@@ -84,14 +84,14 @@ Item {
                 }
             }
             ShapePath {
-                strokeColor: root.mood === "busy" ? "#22b8d6" : "transparent"
+                strokeColor: root.mood === "busy" ? Theme.down : "transparent"
                 strokeWidth: 5
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 PathSvg { path: "M7 62 H13" }
             }
             ShapePath {
-                strokeColor: root.mood === "busy" ? "#9a8cff" : "transparent"
+                strokeColor: root.mood === "busy" ? Theme.up : "transparent"
                 strokeWidth: 5
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap

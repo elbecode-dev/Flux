@@ -32,17 +32,17 @@ EN = {
     "%1 ms": "%1 ms",
     "unter Last": "under load",
     "%1 % Verlust": "%1 % loss",
-    "<span style='color:#9aa6c0'>Klick: zwischen Mbps und MB/s wechseln</span>":
-        "<span style='color:#9aa6c0'>Click: switch between Mbps and MB/s</span>",
+    "<span style='color:%1'>Klick: zwischen Mbps und MB/s wechseln</span>":
+        "<span style='color:%1'>Click: switch between Mbps and MB/s</span>",
     "50-GB-Spiel": "50 GB game",
     "10-GB-ISO": "10 GB ISO",
     "4K-Streams (25 Mbps)": "4K streams (25 Mbps)",
     "%1 parallel": "%1 at once",
     "reicht nicht": "not enough",
     "<b>Bufferbloat %1</b>: Der Ping steigt unter Last um %2 ms (%3 → %4 ms).<br>"
-    "<span style='color:#9aa6c0'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>":
+    "<span style='color:%5'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>":
         "<b>Bufferbloat %1</b>: under load the ping rises by %2 ms (%3 → %4 ms).<br>"
-        "<span style='color:#9aa6c0'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>",
+        "<span style='color:%5'>A+ &lt;5 ms · A &lt;30 · B &lt;60 · C &lt;200 · D &lt;400 · F</span>",
     "Min.": "min",
     "Std.": "h",
     "↓ Download": "↓ Download",
@@ -94,6 +94,18 @@ EN = {
     "Download, Upload, Ping und Bufferbloat messen.": "Measure download, upload, ping and bufferbloat.",
     "elbecode · GPL-3.0": "elbecode · GPL-3.0",
     "Sprache": "Language",
+    "Einstellungen": "Settings",
+    "Design": "Appearance",
+    "System": "System",
+    "Hell": "Light",
+    "Dunkel": "Dark",
+    "Farbthema": "Color theme",
+    "Aurora": "Aurora",
+    "Ozean": "Ocean",
+    "Wald": "Forest",
+    "Bernstein": "Amber",
+    "Rose": "Rose",
+    "Desktop": "Desktop",
     "Ordner öffnen": "Open folder",
     "Eigener Server": "Your own server",
     "LibreSpeed oder OpenSpeedTest, zum Beispiel für Messungen im Heimnetz.":

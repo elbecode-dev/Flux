@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
 import socket
 import sqlite3
@@ -17,9 +18,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+from PyQt6.QtCore import QUrl
+from PyQt6.QtGui import QColor, QGuiApplication
+from PyQt6.QtQml import QQmlComponent, QQmlEngine
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from flux_app import custom, engine, i18n, netmeta, probes, report  # noqa: E402
+from flux_app import custom, desktop, engine, i18n, netmeta, probes, report  # noqa: E402
+from flux_app.config import COLOR_THEMES, Config  # noqa: E402
 from flux_app.history import HistoryModel  # noqa: E402
 
 
@@ -207,6 +213,70 @@ class LocationTest(unittest.TestCase):
         self.assertEqual(engine.server_tag("US · Ashburn (Hetzner)"), "IAD")
         self.assertEqual(engine.server_tag("US · New York (Clouvider)"), "NYC")
         self.assertEqual(engine.server_tag("Eigener · Alter NAS"), "AlterN")
+
+
+class ThemeTest(unittest.TestCase):
+    """Lädt Theme.qml und rechnet alle Kombinationen durch."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        cls.app = QGuiApplication.instance() or QGuiApplication([])
+        cls.engine = QQmlEngine()
+        component = QQmlComponent(cls.engine, QUrl.fromLocalFile(str(SOURCES / "qml" / "Theme.qml")))
+        cls.theme = component.create()
+        assert cls.theme is not None, component.errorString()
+
+    def colors(self, appearance: str, scheme: str, accent: str = "") -> dict:
+        for name, value in (("appearance", appearance), ("scheme", scheme), ("desktopAccent", accent)):
+            self.theme.setProperty(name, value)
+        names = ("surface", "popover", "text", "muted", "down", "up", "primary", "actionFrom", "actionTo")
+        return {name: self.theme.property(name) for name in names}
+
+    def test_everything_stays_readable(self):
+        def contrast(one, two):
+            def light(c):
+                parts = (c.redF(), c.greenF(), c.blueF())
+                linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in parts]
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+            high, low = sorted((light(one), light(two)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        accents = [("", scheme) for scheme in COLOR_THEMES]
+        accents += [(accent, "desktop") for accent in ("#ffff00", "#000000", "#ffffff", "#3daee9", "#8b1a1a")]
+        for appearance in ("dark", "light"):
+            for accent, scheme in accents:
+                c = self.colors(appearance, scheme, accent)
+                with self.subTest(appearance=appearance, scheme=scheme, accent=accent):
+                    for name in ("text", "muted", "down", "up", "primary"):
+                        self.assertGreaterEqual(contrast(c[name], c["surface"]), 4.5, name)
+                    for name in ("actionFrom", "actionTo"):  # weiße Schrift auf dem Startknopf
+                        self.assertGreaterEqual(contrast(QColor("white"), c[name]), 4.5, name)
+
+    def test_aurora_dark_is_the_original_look(self):
+        c = self.colors("dark", "aurora")
+        self.assertEqual([c[n].name() for n in ("surface", "down", "up", "primary", "actionFrom", "actionTo")],
+                         ["#161c2e", "#22b8d6", "#9a8cff", "#4c9bf5", "#0f7c93", "#2a56d8"])
+
+    def test_dialog_offers_exactly_the_known_themes(self):
+        text = (SOURCES / "qml" / "SettingsDialog.qml").read_text(encoding="utf-8")
+        codes = re.findall(r'code: "(\w+)", label: qsTr', text)
+        self.assertEqual(codes, ["system", "light", "dark", *COLOR_THEMES])
+
+    def test_unknown_settings_fall_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "config.json").write_text('{"appearance": "neon", "color_theme": 5}', encoding="utf-8")
+            with mock.patch("flux_app.config.data_dir", lambda: Path(tmp)):
+                config = Config()
+            self.assertEqual((config.appearance, config.color_theme), ("dark", "aurora"))
+
+    def test_kde_accent(self):
+        scheme = "[Colors:View]\nBackgroundNormal=1,2,3\n[Colors:Selection]\nBackgroundNormal=98,78,157\n"
+        self.assertEqual(desktop.parse_kde_accent(scheme), "#624e9d")
+        self.assertEqual(desktop.parse_kde_accent(scheme + "[General]\nAccentColor=233,61,88,255\n"), "#e93d58")
+        self.assertEqual(desktop.parse_kde_accent(scheme + "[General]\nAccentColor=rot\n"), "#624e9d")
+        self.assertEqual(desktop.parse_kde_accent("[General]\nAccentColor=300,0,0"), "")
 
 
 class HistoryTest(unittest.TestCase):

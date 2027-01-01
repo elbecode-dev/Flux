@@ -6,6 +6,7 @@ Item {
     required property var appWindow
     property string mood: "calm"
     signal aboutRequested
+    signal settingsRequested
     readonly property bool maximized: appWindow.visibility === Window.Maximized
 
     function toggleMaximized() {
@@ -64,6 +65,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
 
+        WindowButton {
+            glyph: "settings"
+            label: qsTr("Einstellungen")
+            onClicked: root.settingsRequested()
+        }
         WindowButton {
             glyph: "info"
             label: qsTr("Über Flux")

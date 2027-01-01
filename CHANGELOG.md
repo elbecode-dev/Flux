@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.0
+
+- Themes wie in Flusel und TaskDeck: Design System, Hell oder Dunkel, dazu die Farbthemen
+  Aurora, Ozean, Wald, Bernstein, Rose und Desktop (Akzentfarbe von KDE oder Windows)
+- Neuer Einstellungsdialog in der Titelleiste; die Sprachwahl ist dorthin umgezogen
+
 ## 1.2.0
 
 - Flux spricht Deutsch und Englisch: nach der Systemsprache, umschaltbar im Über-Dialog

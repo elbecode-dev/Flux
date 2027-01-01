@@ -42,9 +42,9 @@ Rectangle {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
-        Light { tone: Qt.alpha("#1a97ab", 0.34); atX: 0.08; atY: 0; reach: 0.5 }
-        Light { tone: Qt.alpha("#365fdb", 0.3); atX: 0.95; atY: 0.05; reach: 0.54 }
-        Light { tone: Qt.alpha("#6a45d8", 0.24); atX: 0.6; atY: 1.08; reach: 0.56 }
+        Light { tone: Qt.alpha(Theme.glow[0], 0.34 * Theme.glowStrength); atX: 0.08; atY: 0; reach: 0.5 }
+        Light { tone: Qt.alpha(Theme.glow[1], 0.3 * Theme.glowStrength); atX: 0.95; atY: 0.05; reach: 0.54 }
+        Light { tone: Qt.alpha(Theme.glow[2], 0.24 * Theme.glowStrength); atX: 0.6; atY: 1.08; reach: 0.56 }
     }
 
     Rectangle {

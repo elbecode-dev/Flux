@@ -165,7 +165,7 @@ RowLayout {
                         + (info.via !== "" ? qsTr(" (verbunden über %1)").arg(info.via) : "");
                 if (info.maskedIp !== "")
                     text += "<br>" + qsTr("Öffentliche IP: %1").arg(info.maskedIp)
-                        + "<br><span style='color:#9aa6c0'>" + qsTr("Klick: vollständige IP kopieren") + "</span>";
+                        + "<br><span style='color:" + Theme.muted + "'>" + qsTr("Klick: vollständige IP kopieren") + "</span>";
                 return text;
             }
         }

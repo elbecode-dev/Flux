@@ -8,8 +8,13 @@ from typing import Any
 
 from .history import data_dir
 
+APPEARANCES = ("system", "light", "dark")
+COLOR_THEMES = ("aurora", "ocean", "forest", "amber", "rose", "desktop")
+
 DEFAULTS: dict[str, Any] = {
     "language": "auto",  # "de", "en" oder "auto" (wie das System); umschaltbar im Über-Dialog
+    "appearance": "dark",  # "system", "light" oder "dark"
+    "color_theme": "aurora",  # eines aus COLOR_THEMES
     "unit": "Mbps",  # "Mbps" oder "MB/s"; wird beim Umschalten in der App gespeichert
     "plan_download_mbps": 0,  # gebuchter Tarif; 0 = aus, sonst gestrichelte Soll-Linie im Graph
     "plan_upload_mbps": 0,
@@ -47,12 +52,28 @@ class Config:
         return str(self.data.get("language", "auto"))
 
     @property
+    def appearance(self) -> str:
+        value = self.data.get("appearance")
+        return value if value in APPEARANCES else "dark"
+
+    @property
+    def color_theme(self) -> str:
+        value = self.data.get("color_theme")
+        return value if value in COLOR_THEMES else "aurora"
+
+    @property
     def custom_servers(self) -> list[dict]:
         entries = self.data.get("custom_servers")
         return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
 
     def set_language(self, code: str) -> None:
         self._set("language", code)
+
+    def set_appearance(self, value: str) -> None:
+        self._set("appearance", value)
+
+    def set_color_theme(self, value: str) -> None:
+        self._set("color_theme", value)
 
     def set_unit(self, unit: str) -> None:
         self._set("unit", unit)
