@@ -16,14 +16,38 @@ Card {
     property string sideLabel: ""
     property color sideColor: Theme.text
     property bool sideChip: false
+    property string badge: ""  // nur bei Auffälligkeiten gesetzt
     signal clicked
 
     Layout.fillWidth: true
     Layout.preferredHeight: 66
+    z: badge !== "" ? 1 : 0
     border.color: interactive && hover.hovered ? Qt.alpha(accent, 0.6) : Theme.border
 
     Accessible.role: interactive ? Accessible.Button : Accessible.StaticText
-    Accessible.name: qsTr("%1 %2 %3").arg(label).arg(Theme.format(value)).arg(unit)
+    Accessible.name: qsTr("%1 %2 %3 %4").arg(label).arg(Theme.format(value)).arg(unit).arg(badge)
+
+    // Sitzt auf dem oberen Rand, damit die Karte selbst ruhig bleibt.
+    Rectangle {
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.top
+        visible: root.badge !== ""
+        width: badgeText.implicitWidth + 12
+        height: 16
+        radius: 8
+        color: Theme.popover
+        border.color: Qt.alpha(Theme.warn, 0.6)
+        z: 1
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: root.badge
+            color: Theme.warn
+            font.pixelSize: 10
+            font.weight: Font.DemiBold
+        }
+    }
 
     HoverHandler {
         id: hover

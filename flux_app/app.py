@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import signal
+import sqlite3
 import sys
+import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QThread, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QFontDatabase, QGuiApplication, QIcon
+from PyQt6.QtCore import (
+    QObject, QStandardPaths, QThread, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot,
+)
+from PyQt6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuickControls2 import QQuickStyle
 
-from . import __version__, engine, netinfo
+from . import __version__, custom, engine, netinfo, netmeta, probes, report
 from .config import Config
 from .history import HistoryModel
 
@@ -21,30 +25,70 @@ ROOT = Path(__file__).resolve().parent
 class DiscoveryWorker(QThread):
     found = pyqtSignal(list, str)
 
+    def __init__(self, entries: list[dict], parent: QObject):
+        super().__init__(parent)
+        self.entries = entries
+
     def run(self) -> None:
-        self.found.emit(*engine.discover_servers())
+        own = tuple(server for entry in self.entries if (server := custom.build(entry)))
+        self.found.emit(*engine.discover_servers(own=own))
+
+
+class NetworkInfoWorker(QThread):
+    found = pyqtSignal(dict)
+
+    def __init__(self, ask_isp: bool, parent: QObject):
+        super().__init__(parent)
+        self.ask_isp = ask_isp
+
+    def run(self) -> None:
+        self.found.emit(netmeta.lookup(self.ask_isp))
+
+
+class DetectWorker(QThread):
+    detected = pyqtSignal(str, object)  # (Name, Eintrag oder None)
+
+    def __init__(self, name: str, url: str, parent: QObject):
+        super().__init__(parent)
+        self.name, self.url = name, url
+
+    def run(self) -> None:
+        self.detected.emit(self.name, custom.detect(self.url))
 
 
 class TestWorker(QThread):
     phaseChanged = pyqtSignal(str)
+    backgroundMeasured = pyqtSignal(float)
     latencyReady = pyqtSignal(float, float)
     progressed = pyqtSignal(float)
     sampled = pyqtSignal(bool, float, float, float)
     throughputReady = pyqtSignal(bool, float, float)
+    lossMeasured = pyqtSignal(float)
     completed = pyqtSignal()
     failed = pyqtSignal(str)
 
-    def __init__(self, server: engine.Server, parent: QObject):
+    def __init__(self, server: engine.Server, interface: str, parent: QObject):
         super().__init__(parent)
         self.server = server
+        self.interface = interface
 
     def run(self) -> None:
         cancelled = self.isInterruptionRequested
         step = "Verbindung"
+        probe = None
         try:
+            # Erst schauen, ob die Leitung frei ist, bevor Flux selbst Verkehr erzeugt.
+            self.phaseChanged.emit("check")
+            busy = probes.background_mbps(self.interface, cancelled)
+            if cancelled():
+                raise engine.Cancelled
+            if busy is not None:
+                self.backgroundMeasured.emit(busy)
             self.phaseChanged.emit("ping")
             latency = engine.measure_latency(self.server, cancelled, self.progressed.emit)
             self.latencyReady.emit(latency.ping, latency.jitter)
+            probe = probes.LossProbe(latency.target)
+            probe.start()
             for upload in (False, True) if self.server.up_url else (False,):
                 step = "Upload" if upload else "Download"
                 self.phaseChanged.emit("upload" if upload else "download")
@@ -58,11 +102,17 @@ class TestWorker(QThread):
                 )
                 loaded = -1.0 if result.loaded_ping is None else result.loaded_ping
                 self.throughputReady.emit(upload, result.mbps, loaded)
+            loss = probe.result()
+            if loss is not None:
+                self.lossMeasured.emit(loss)
             self.completed.emit()
         except engine.Cancelled:
             pass
         except Exception as exc:
             self.failed.emit(f"{step}: {engine.describe(exc)}")
+        finally:
+            if probe:
+                probe.done.set()
 
 
 class Controller(QObject):
@@ -75,6 +125,9 @@ class Controller(QObject):
     unitChanged = pyqtSignal()
     referenceChanged = pyqtSignal()
     networkChanged = pyqtSignal()
+    netInfoChanged = pyqtSignal()
+    toast = pyqtSignal(str, str)  # (Meldung, Ordner zum Öffnen oder leer)
+    serverAdded = pyqtSignal(str)  # Fehlermeldung, leer bei Erfolg
 
     def __init__(self):
         super().__init__()
@@ -88,6 +141,15 @@ class Controller(QObject):
         self._index = 0
         self._worker: TestWorker | None = None
         self._discovery: DiscoveryWorker | None = None
+        self._rediscover = False
+        self._picked = False  # während der Suche von Hand gewählt
+        self._detect: DetectWorker | None = None
+        self._net_worker: NetworkInfoWorker | None = None
+        self._net_info: dict[str, str] = {}
+        self._net_age = 0.0
+        self._background = 0.0
+        self._loss = -1.0
+        self._result_ready = False
         self._phase = "idle"
         self._error = ""
         self._progress = 0.0
@@ -193,6 +255,42 @@ class Controller(QObject):
     def bufferbloatDelta(self):
         return self._bloat_delta() or 0.0
 
+    @pyqtProperty(float, notify=changed)
+    def packetLoss(self):
+        return self._loss
+
+    @pyqtProperty(str, notify=changed)
+    def warning(self):
+        if self._background <= probes.BACKGROUND_LIMIT_MBPS:
+            return ""
+        return f"⚠ {self._background:.0f} Mbps Hintergrundlast erkannt – Ergebnis evtl. verfälscht"
+
+    @pyqtProperty(bool, notify=changed)
+    def resultReady(self):
+        return self._result_ready
+
+    @pyqtProperty("QVariantMap", notify=netInfoChanged)
+    def netInfo(self):
+        ip = self._net_info.get("ip", "")
+        return {
+            "loading": self._net_worker is not None,
+            "isp": self._net_info.get("isp", ""),
+            "protocols": self._net_info.get("protocols", ""),
+            "via": ("IPv6" if ":" in ip else "IPv4") if ip else "",
+            "maskedIp": netmeta.mask(ip),
+        }
+
+    @pyqtProperty("QVariantList", notify=serversChanged)
+    def customServers(self):
+        return [
+            {"name": str(e.get("name") or e.get("url", "")), "url": str(e.get("url", ""))}
+            for e in self._config.custom_servers
+        ]
+
+    @pyqtProperty(bool, notify=serversChanged)
+    def detecting(self):
+        return self._detect is not None
+
     @pyqtProperty(list, notify=serversChanged)
     def servers(self):
         return [s.name if ms is None else f"{s.name}  —  {ms:.0f} ms" for s, ms in self._servers]
@@ -209,6 +307,7 @@ class Controller(QObject):
     def serverIndex(self, value: int):
         if 0 <= value < len(self._servers) and value != self._index:
             self._index = value
+            self._picked = True
             self.serverIndexChanged.emit()
 
     def _bloat_delta(self) -> float | None:
@@ -229,10 +328,108 @@ class Controller(QObject):
         self.referenceChanged.emit()
 
     @pyqtSlot()
+    def clearReference(self) -> None:
+        if self._reference[0]:
+            self._reference = (0.0, -1.0, -1.0, "")
+            self.referenceChanged.emit()
+
+    # --- Kopieren, Export, Netzinfo -------------------------------------------
+
+    def _copy(self, text: str, message: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+        self.toast.emit(message, "")
+
+    def _copy_record(self, record: dict | None) -> None:
+        if record is None:
+            self.toast.emit("Noch kein Ergebnis zum Kopieren", "")
+        else:
+            self._copy(report.one_liner(record, self._config.unit), "Ergebnis kopiert")
+
+    @pyqtSlot()
+    def copyLastResult(self) -> None:
+        self._copy_record(self._history.latest())
+
+    @pyqtSlot(float)
+    def copyResult(self, ts: float) -> None:
+        self._copy_record(self._history.find(ts))
+
+    @pyqtSlot(str)
+    def exportHistory(self, kind: str) -> None:
+        location = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        try:
+            path = report.export(self._history.all_records(), kind, Path(location or Path.home()))
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            self.toast.emit(f"Export fehlgeschlagen: {exc}", "")
+            return
+        self.toast.emit(f"{kind.upper()} gespeichert in „{path.parent.name}“", str(path.parent))
+
+    @pyqtSlot(str)
+    def openFolder(self, folder: str) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+
+    @pyqtSlot()
+    def requestNetworkInfo(self) -> None:
+        """Erst auf Nachfrage und höchstens alle fünf Minuten."""
+        fresh = self._net_info and time.monotonic() - self._net_age < 300
+        if self._net_worker or fresh:
+            return
+        self._net_worker = NetworkInfoWorker(bool(self._config.data.get("isp_lookup", True)), self)
+        self._net_worker.found.connect(self._on_network_info)
+        self._net_worker.start()
+        self.netInfoChanged.emit()
+
+    @pyqtSlot()
+    def copyIp(self) -> None:
+        if ip := self._net_info.get("ip"):
+            self._copy(ip, "Öffentliche IP kopiert")
+        else:
+            self.requestNetworkInfo()
+
+    def _update_network(self) -> None:
+        network = netinfo.active_connection()
+        if network != self._network:
+            self._network = network
+            self._net_info, self._net_age = {}, 0.0
+            self.netInfoChanged.emit()
+        self.networkChanged.emit()
+
+    # --- Eigene Server --------------------------------------------------------
+
+    @pyqtSlot(str, str)
+    def addServer(self, name: str, url: str) -> None:
+        if self._detect:
+            return
+        try:
+            url = custom.normalize_url(url)
+        except ValueError:
+            self.serverAdded.emit("Das ist keine gültige Adresse.")
+            return
+        self._detect = DetectWorker(name.strip(), url, self)
+        self._detect.detected.connect(self._on_detected)
+        self._detect.start()
+        self.serversChanged.emit()
+
+    @pyqtSlot(str)
+    def removeServer(self, url: str) -> None:
+        self._config.set_custom_servers(
+            [e for e in self._config.custom_servers if e.get("url") != url]
+        )
+        self.serversChanged.emit()
+        self._restart_discovery()
+
+    def _restart_discovery(self) -> None:
+        if self._discovery:
+            self._rediscover = True
+        else:
+            self.refreshServers()
+
+    @pyqtSlot()
     def refreshServers(self) -> None:
         if self._discovery or self._worker:
             return
-        self._discovery = DiscoveryWorker(self)
+        self._picked = False
+        self._update_network()
+        self._discovery = DiscoveryWorker(self._config.custom_servers, self)
         self._discovery.found.connect(self._on_servers)
         self._discovery.start()
         self.serversChanged.emit()
@@ -245,13 +442,16 @@ class Controller(QObject):
         self._values = dict.fromkeys(self._values, -1.0)
         self._loaded = dict.fromkeys(self._loaded, -1.0)
         self._loaded_live = -1.0
-        self._network = netinfo.active_connection()
-        self.networkChanged.emit()
+        self._update_network()
         self._error = ""
+        self._background, self._loss = 0.0, -1.0
+        self._result_ready = False
         self._progress = self._live = 0.0
         self.graphReset.emit()
 
-        w = TestWorker(self._servers[self._index][0], self)
+        w = TestWorker(self._servers[self._index][0], self._network[1], self)
+        w.backgroundMeasured.connect(self._on_background)
+        w.lossMeasured.connect(self._on_loss)
         w.phaseChanged.connect(self._on_phase)
         w.latencyReady.connect(self._on_latency)
         w.progressed.connect(self._on_progress)
@@ -261,7 +461,7 @@ class Controller(QObject):
         w.failed.connect(self._on_failed)
         w.finished.connect(self._on_finished)
         self._worker = w
-        self._phase = "ping"
+        self._phase = "check"
         self.changed.emit()
         self.liveChanged.emit()
         w.start()
@@ -269,16 +469,17 @@ class Controller(QObject):
     @pyqtSlot()
     def clearHistory(self) -> None:
         self._history.clear()
-        if self._reference[0]:
-            self._reference = (0.0, -1.0, -1.0, "")
-            self.referenceChanged.emit()
+        self._result_ready = False
+        self.changed.emit()
+        self.clearReference()
 
     def shutdown(self) -> None:
         if self._worker:
             self._worker.requestInterruption()
             self._worker.wait(4000)
-        if self._discovery:
-            self._discovery.wait(4000)
+        for worker in (self._discovery, self._detect, self._net_worker):
+            if worker:
+                worker.wait(8000)
 
     # --- Worker-Callbacks (laufen im GUI-Thread) ------------------------------
 
@@ -290,12 +491,54 @@ class Controller(QObject):
         selected = self._servers[self._index][0]
         self._servers = servers
         urls = [s.down_urls for s, _ in servers]
-        self._index = urls.index(selected.down_urls) if selected.down_urls in urls else 0
+        # Nach jeder Suche gilt der schnellste Server. Eine eigene Wahl bleibt, wenn sie
+        # während der Suche fiel, ein Test läuft oder es ein eigener Server ist.
+        keep = self._picked or self._worker or selected.local
+        if keep and selected.down_urls in urls:
+            self._index = urls.index(selected.down_urls)
+        else:
+            self._index = engine.fastest_index(servers)
         worker, self._discovery = self._discovery, None
         worker.wait()
         worker.deleteLater()
         self.serversChanged.emit()
         self.serverIndexChanged.emit()
+        if self._rediscover:
+            self._rediscover = False
+            self.refreshServers()
+
+    @pyqtSlot(str, object)
+    def _on_detected(self, name: str, found: dict | None) -> None:
+        worker, self._detect = self._detect, None
+        worker.wait()
+        worker.deleteLater()
+        if found is None:
+            self.serversChanged.emit()
+            self.serverAdded.emit("Dort antwortet weder LibreSpeed noch OpenSpeedTest.")
+            return
+        entries = [e for e in self._config.custom_servers if e.get("url") != found["url"]]
+        self._config.set_custom_servers([*entries, {"name": name, **found}])
+        self.serversChanged.emit()
+        self.serverAdded.emit("")
+        self._restart_discovery()
+
+    @pyqtSlot(dict)
+    def _on_network_info(self, info: dict) -> None:
+        worker, self._net_worker = self._net_worker, None
+        worker.wait()
+        worker.deleteLater()
+        self._net_info, self._net_age = info, time.monotonic()
+        self.netInfoChanged.emit()
+
+    @pyqtSlot(float)
+    def _on_background(self, mbps: float) -> None:
+        self._background = mbps
+        self.changed.emit()
+
+    @pyqtSlot(float)
+    def _on_loss(self, loss: float) -> None:
+        self._loss = loss
+        self.changed.emit()
 
     @pyqtSlot(str)
     def _on_phase(self, phase: str) -> None:
@@ -337,9 +580,12 @@ class Controller(QObject):
         try:
             loaded = max(self._loaded.values())
             self._history.add(
-                self._worker.server.name, v["ping"], v["jitter"], v["down"], v["up"],
-                loaded if loaded >= 0 else None,
+                server=self._worker.server.name, ping=v["ping"], jitter=v["jitter"],
+                down=v["down"], up=v["up"], loaded=loaded if loaded >= 0 else None,
+                loss=self._loss if self._loss >= 0 else None, network=self._network[0],
+                local=int(self._worker.server.local), background=self._background,
             )
+            self._result_ready = True
         except Exception as exc:
             self._error = f"Verlauf konnte nicht gespeichert werden: {exc}"
 

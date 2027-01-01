@@ -26,6 +26,11 @@ QtObject {
     readonly property int radius: 8
     readonly property int radiusCard: 14
 
+    // Für Fremdtexte in Tooltips, die Rich-Text verstehen.
+    function richSafe(text: string): string {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    }
+
     function format(value: real): string {
         if (value < 0)
             return "—";

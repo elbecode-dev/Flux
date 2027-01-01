@@ -33,6 +33,7 @@ def interface() -> int:
     from PyQt6.QtQml import QQmlApplicationEngine
     from PyQt6.QtQuickControls2 import QQuickStyle
 
+    from flux_app import probes
     from flux_app.app import Controller
 
     messages: list[str] = []
@@ -50,6 +51,7 @@ def interface() -> int:
     print("Oberfläche geladen:", loaded)
     print("Server:", len(controller.servers), "| Netz:", controller.network, controller.networkInterface)
     print("Meldungen:", *messages or ["keine"], sep="\n  ")
+    print("Hintergrundlast:", probes.background_mbps(controller.networkInterface, lambda: False), "Mbps")
     controller.shutdown()
     del qml
     return 0 if loaded and not any(".qml" in m for m in messages) else 1

@@ -38,6 +38,8 @@ fi
 mkdir -p -- "$app_dir" "$(dirname -- "$desktop")" "$(dirname -- "$icon")" "$(dirname -- "$bin")"
 rm -rf -- "$app_dir/flux_app"
 cp -r -- "$src/flux_app" "$app_dir/"
+cp -- "$src/LICENSE" "$app_dir/"
+rm -f -- "$app_dir/LICENSE-ARTWORK.txt"
 rm -rf -- "$app_dir/flux_app/__pycache__"
 cp -- "$src/flux_app/icon.svg" "$icon"
 

@@ -4,6 +4,7 @@ Item {
     id: root
 
     required property var appWindow
+    property string mood: "calm"
     signal aboutRequested
     readonly property bool maximized: appWindow.visibility === Window.Maximized
 
@@ -35,10 +36,17 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 9
 
-        Image {
+        // Fluxi schaut beim Messen mit; Anstupsen freut.
+        Mascot {
             anchors.verticalCenter: parent.verticalCenter
-            source: "../icon.svg"
-            sourceSize: Qt.size(20, 20)
+            width: 26
+            height: 26
+            mood: tickle.running ? "happy" : root.mood
+            TapHandler { onTapped: tickle.restart() }
+            Timer {
+                id: tickle
+                interval: 1200
+            }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

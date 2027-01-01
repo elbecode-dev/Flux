@@ -91,6 +91,7 @@ class Server:
     up_url: str | None
     up_bytes: int = 10_000_000
     down_streams: int = STREAMS_DOWN
+    local: bool = False  # selbst eingetragener Server, etwa im Heimnetz
 
 
 def _librespeed(name: str, base: str, down: str = "backend/garbage.php",
@@ -177,10 +178,13 @@ def _get_text(url: str) -> str:
         conn.close()
 
 
-def discover_servers(limit: int = 8) -> tuple[list[tuple[Server, float | None]], str]:
-    """Cloudflare, dann deutsche und danach internationale Server, je nach Latenz sortiert.
+def discover_servers(
+    limit: int = 8, own: tuple[Server, ...] = ()
+) -> tuple[list[tuple[Server, float | None]], str]:
+    """Eigene Server zuerst, dann alle öffentlichen nach Latenz sortiert.
 
-    Liefert zusätzlich eine Warnung für die UI (leer, wenn alles geklappt hat).
+    Von den internationalen Servern bleiben die `limit` schnellsten. Liefert zusätzlich eine
+    Warnung für die UI (leer, wenn alles geklappt hat).
     """
     cloudflare = CLOUDFLARE
     try:
@@ -213,19 +217,31 @@ def discover_servers(limit: int = 8) -> tuple[list[tuple[Server, float | None]],
     except (OSError, http.client.HTTPException, MeasurementError, ValueError, KeyError) as exc:
         warning = f"LibreSpeed-Liste nicht geladen: {describe(exc)}"
 
-    candidates = [cloudflare, *german, *international]
+    candidates = [cloudflare, *german, *international, *own]
     with ThreadPoolExecutor(max_workers=32) as pool:
         latency = dict(zip(candidates, pool.map(lambda s: _quick_latency(s.ping_url), candidates)))
 
     def reachable(servers: list[Server]) -> list[tuple[Server, float | None]]:
         found = [(s, ms) for s in servers if (ms := latency[s]) is not None]
-        # Server mit Upload zuerst, reine Download-Server dahinter.
-        return sorted(found, key=lambda t: (t[0].up_url is None, t[1]))
+        return sorted(found, key=lambda t: t[1])
 
-    if all(ms is None for ms in latency.values()):
+    public = reachable([cloudflare, *german]) + reachable(international)[:limit]
+    public.sort(key=lambda t: t[1])
+    if not public:
         warning = "Kein Server erreichbar, Internet verbunden?"
-    result = [(cloudflare, latency[cloudflare]), *reachable(german), *reachable(international)[:limit]]
-    return result, warning
+        public = [(cloudflare, None)]
+    # Eigene Server bleiben auch dann sichtbar, wenn sie gerade nicht antworten.
+    mine = sorted(((s, latency[s]) for s in own), key=lambda t: (t[1] is None, t[1] or 0))
+    return [*mine, *public], warning
+
+
+def fastest_index(servers: list[tuple[Server, float | None]]) -> int:
+    """Der schnellste öffentliche Server mit Upload; eigene wählt man von Hand."""
+    for usable in (lambda s: not s.local and s.up_url, lambda s: not s.local):
+        for index, (server, ms) in enumerate(servers):
+            if ms is not None and usable(server):
+                return index
+    return 0
 
 
 class _Transfer:
@@ -400,6 +416,8 @@ _CITY_CODES = {
 
 def server_tag(name: str) -> str:
     """Kurzkürzel für die Verlaufstabelle, z. B. »FRA« oder »CF·FRA«."""
+    if name.startswith("Eigener · "):
+        return name.removeprefix("Eigener · ").replace(" ", "")[:6]
     if name.startswith("Cloudflare"):
         return "CF·" + name.rpartition("· ")[2].strip()[:3].upper() if "·" in name else "CF"
     city = re.split(r"[,(]", name.removeprefix("DE · "), maxsplit=1)[0].strip()

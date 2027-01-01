@@ -12,23 +12,26 @@ Item {
     property string up
     property string ping
     property string tooltip
+    property bool summary: false  // Fußzeile mit Durchschnitt oder Bestwert
+    readonly property bool plain: header || summary
     signal clicked
+    signal copyRequested
 
-    implicitHeight: header ? 16 : 24
+    implicitHeight: header ? 16 : summary ? 17 : 24
 
     component Cell: Text {
         Layout.fillWidth: true
         Layout.preferredWidth: 60
         horizontalAlignment: Text.AlignRight
-        color: root.header ? Theme.muted : Theme.text
-        font.pixelSize: root.header ? 11 : 12
+        color: root.plain ? Theme.muted : Theme.text
+        font.pixelSize: root.plain ? 11 : 12
         font.features: { "tnum": 1 }
     }
 
     // Licht mit leuchtendem Strich links, für Hover und die gewählte Referenz.
     Rectangle {
         anchors.fill: parent
-        visible: !root.header && (root.selected || hover.hovered)
+        visible: !root.plain && (root.selected || hover.hovered)
         radius: Theme.radius
         border.color: Qt.alpha(Theme.down, 0.42)
         gradient: Gradient {
@@ -63,24 +66,42 @@ Item {
             Layout.preferredWidth: 48
             horizontalAlignment: Text.AlignLeft
             text: root.tag
-            color: root.header ? Theme.muted : Theme.text
+            color: root.plain ? Theme.muted : Theme.text
         }
         Cell { text: root.down }
         Cell { text: root.up }
         Cell { text: root.ping }
+
+        // Platz für das Kopier-Symbol, damit die Spalten überall gleich stehen.
+        Item {
+            Layout.preferredWidth: 14
+            Layout.preferredHeight: 12
+            CopyGlyph {
+                anchors.centerIn: parent
+                visible: !root.plain && hover.hovered
+                color: root.overCopy ? Theme.text : Theme.muted
+            }
+        }
     }
+
+    readonly property bool overCopy: hover.hovered && hover.point.position.x > width - 24
 
     HoverHandler {
         id: hover
-        enabled: !root.header
+        enabled: !root.plain
         cursorShape: Qt.PointingHandCursor
     }
     TapHandler {
-        enabled: !root.header
-        onTapped: root.clicked()
+        enabled: !root.plain
+        onTapped: eventPoint => {
+            if (eventPoint.position.x > root.width - 24)
+                root.copyRequested();
+            else
+                root.clicked();
+        }
     }
     Tip {
         active: hover.hovered && root.tooltip !== ""
-        text: root.tooltip
+        text: root.overCopy ? qsTr("Als Einzeiler kopieren") : root.tooltip
     }
 }

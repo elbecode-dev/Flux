@@ -13,7 +13,7 @@ AbstractButton {
     property string unit: "Mbps"
 
     readonly property color accent: phase === "upload" ? Theme.up
-                                  : phase === "ping" ? Theme.text : Theme.down
+                                  : phase === "ping" || phase === "check" ? Theme.text : Theme.down
     readonly property bool measuring: running && (phase === "download" || phase === "upload")
 
     implicitWidth: 184
@@ -94,7 +94,7 @@ AbstractButton {
                     if (root.measuring)
                         return Theme.format(root.liveSpeed);
                     if (root.running)
-                        return qsTr("Ping");
+                        return root.phase === "check" ? qsTr("Frei?") : qsTr("Ping");
                     if (root.phase === "done" || root.phase === "error")
                         return qsTr("Nochmal");
                     return qsTr("Start");
@@ -109,7 +109,8 @@ AbstractButton {
                 visible: root.running
                 text: root.hovered ? qsTr("abbrechen")
                     : root.phase === "upload" ? "↑ " + root.unit
-                    : root.phase === "download" ? "↓ " + root.unit : qsTr("Latenz …")
+                    : root.phase === "download" ? "↓ " + root.unit
+                    : root.phase === "check" ? qsTr("Leitung …") : qsTr("Latenz …")
                 color: root.hovered ? Theme.muted : root.accent
                 font.pixelSize: 12
             }

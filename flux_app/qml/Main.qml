@@ -31,10 +31,20 @@ ApplicationWindow {
         .arg(backend.bufferbloat).arg(Theme.format(backend.bufferbloatDelta))
         .arg(Theme.format(backend.ping)).arg(Theme.format(backend.loadedPing))
 
+    // Start-Knopf und Graph geben nach, wenn das Fenster niedrig ist.
+    readonly property int startSize: Math.max(140, Math.min(184, height - 652))
+    readonly property bool popupOpen: about.opened || serverDialog.opened || picker.popupOpen
+                                      || historyView.menuOpen
+    // Die Leertaste gehört dem Test, außer ein anderes Element hat den Tastaturfokus.
+    readonly property bool spaceFree: {
+        const item = activeFocusItem;
+        return !item || item === startButton || !(item.visualFocus ?? item.activeFocusOnTab);
+    }
+
     width: 420
-    height: 796
+    height: 860
     minimumWidth: 380
-    minimumHeight: 740
+    minimumHeight: 720
     visible: true
     title: qsTr("Flux")
     flags: Qt.Window | Qt.FramelessWindowHint
@@ -49,6 +59,36 @@ ApplicationWindow {
         sequences: [StandardKey.Quit]
         onActivated: Qt.quit()
     }
+    Shortcut {
+        sequence: "Space"
+        autoRepeat: false
+        enabled: !window.popupOpen && window.spaceFree
+        onActivated: window.backend.toggle()
+    }
+    Shortcut {
+        sequence: "R"
+        autoRepeat: false
+        enabled: !window.popupOpen && !window.backend.running
+        onActivated: window.backend.refreshServers()
+    }
+    Shortcut {
+        sequences: [StandardKey.Copy]
+        enabled: !window.popupOpen
+        onActivated: window.backend.copyLastResult()
+    }
+    // Dialoge und Menüs schließen sich selbst mit Esc; sonst löst es die Referenzlinie.
+    Shortcut {
+        sequence: "Escape"
+        enabled: !window.popupOpen && window.backend.refTs > 0
+        onActivated: window.backend.clearReference()
+    }
+
+    Connections {
+        target: window.backend
+        function onToast(message: string, folder: string) {
+            toast.show(message, folder);
+        }
+    }
 
     TitleBar {
         id: titleBar
@@ -56,6 +96,7 @@ ApplicationWindow {
         anchors.right: parent.right
         appWindow: window
         onAboutRequested: about.open()
+        mood: window.backend.running ? "busy" : window.backend.resultReady ? "happy" : "calm"
     }
 
     About {
@@ -70,15 +111,18 @@ ApplicationWindow {
         spacing: 12
 
         ServerPicker {
+            id: picker
             Layout.fillWidth: true
             backend: window.backend
+            onAddRequested: serverDialog.open()
         }
 
         StartButton {
+            id: startButton
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 8
-            Layout.preferredWidth: 184
-            Layout.preferredHeight: 184
+            Layout.preferredWidth: window.startSize
+            Layout.preferredHeight: window.startSize
             phase: window.backend.phase
             running: window.backend.running
             progress: window.backend.progress
@@ -87,19 +131,15 @@ ApplicationWindow {
             onClicked: window.backend.toggle()
         }
 
-        Text {
+        StatusLine {
             Layout.fillWidth: true
-            Layout.preferredHeight: 16
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: window.backend.error
-            color: Theme.error
-            font.pixelSize: 11
+            Layout.minimumHeight: 20
+            backend: window.backend
         }
 
         SpeedGraph {
             Layout.fillWidth: true
-            Layout.preferredHeight: 118
+            Layout.preferredHeight: window.height < 770 ? 96 : 118
             backend: window.backend
         }
 
@@ -141,6 +181,8 @@ ApplicationWindow {
                 sideValue: window.backend.loadedPing >= 0 ? qsTr("%1 ms").arg(Theme.format(window.backend.loadedPing)) : ""
                 sideLabel: qsTr("unter Last")
                 tip: window.bloatTip
+                badge: window.backend.packetLoss > 0
+                       ? qsTr("%1 % Verlust").arg(window.backend.packetLoss.toFixed(1)) : ""
             }
             Metric {
                 label: qsTr("Jitter")
@@ -157,6 +199,10 @@ ApplicationWindow {
         }
 
         HistoryView {
+            id: historyView
+            summary: window.backend.history.summary
+            onCopyRequested: ts => window.backend.copyResult(ts)
+            onExportRequested: kind => window.backend.exportHistory(kind)
             Layout.fillWidth: true
             Layout.fillHeight: true
             history: window.backend.history
@@ -166,6 +212,20 @@ ApplicationWindow {
             onClearRequested: window.backend.clearHistory()
             onReferenceRequested: (ts, down, up, label) => window.backend.toggleReference(ts, down, up, label)
         }
+    }
+
+    ServerDialog {
+        id: serverDialog
+        backend: window.backend
+        cornerRadius: window.framed ? 12 : 0
+    }
+
+    Toast {
+        id: toast
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 22
+        onOpenRequested: folder => window.backend.openFolder(folder)
     }
 
     ResizeGrips {

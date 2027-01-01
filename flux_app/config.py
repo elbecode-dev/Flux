@@ -12,6 +12,9 @@ DEFAULTS: dict[str, Any] = {
     "unit": "Mbps",  # "Mbps" oder "MB/s"; wird beim Umschalten in der App gespeichert
     "plan_download_mbps": 0,  # gebuchter Tarif; 0 = aus, sonst gestrichelte Soll-Linie im Graph
     "plan_upload_mbps": 0,
+    # Eigene Server, z. B. {"name": "NAS", "url": "http://192.168.1.10:3000"}
+    "custom_servers": [],
+    "isp_lookup": True,  # Anbietername für den Tooltip bei ipinfo.io erfragen
 }
 
 
@@ -38,11 +41,22 @@ class Config:
     def unit(self) -> str:
         return "MB/s" if self.data.get("unit") == "MB/s" else "Mbps"
 
+    @property
+    def custom_servers(self) -> list[dict]:
+        entries = self.data.get("custom_servers")
+        return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
     def set_unit(self, unit: str) -> None:
-        self.data["unit"] = unit
+        self._set("unit", unit)
+
+    def set_custom_servers(self, entries: list[dict]) -> None:
+        self._set("custom_servers", entries)
+
+    def _set(self, key: str, value: Any) -> None:
+        self.data[key] = value
         try:  # Änderungen von Hand in der Datei erhalten
             current = json.loads(self.path.read_text())
-            current["unit"] = unit
+            current[key] = value
         except (OSError, ValueError):
             current = self.data
         self._write(current)

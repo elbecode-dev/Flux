@@ -11,6 +11,7 @@ ToolTip {
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? parent.height + 6 : 0
     padding: 9
+    margins: 6
     timeout: 12000
     onActiveChanged: if (!active)
         shown = false

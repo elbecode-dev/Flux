@@ -42,6 +42,7 @@ wheels="$cache/wheels"
     -r "$root/packaging/requirements-appimage.txt"
 
 cp -r -- "$root/flux_app" "$appdir/usr/app/"
+cp -- "$root/LICENSE" "$appdir/usr/app/"
 find "$appdir/usr/app" -name __pycache__ -prune -exec rm -rf -- {} +
 cat > "$appdir/usr/app/run.py" <<'PY'
 import sys

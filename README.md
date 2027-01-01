@@ -6,6 +6,23 @@ Ping, Jitter und Ping unter Last (Bufferbloat), mit Live-Graph und Verlauf.
 Gemessen wird gegen Cloudflare und öffentliche LibreSpeed-Server. Ein Test überträgt je
 nach Leitung viele hundert Megabyte, bei schnellen Anschlüssen auch mehrere Gigabyte.
 
+## Bedienung
+
+| Taste | Wirkung |
+|---|---|
+| Leertaste | Test starten oder abbrechen |
+| R | Server neu prüfen und nach Ping sortieren |
+| Strg+C | Letztes Ergebnis als Einzeiler kopieren |
+| Esc | Dialog schließen, Referenzlinie lösen |
+
+Im Verlauf setzt ein Klick auf eine Zeile die Referenzlinie, das Symbol rechts kopiert sie.
+**Export** legt den ganzen Verlauf als CSV (Semikolon, Dezimalkomma) oder JSON in den
+Download-Ordner.
+
+Vor jedem Test schaut Flux eine Sekunde lang, ob schon Verkehr läuft, und warnt ab 5 Mbps.
+Paketverlust wird während des Tests per Ping an den Testserver gemessen und nur angezeigt,
+wenn er über 0 % liegt. Antwortet ein Server nicht auf Ping, bleibt der Wert leer.
+
 ## Linux
 
 **AppImage** (bringt Python und Qt selbst mit, x86_64, ab glibc 2.34):
@@ -36,6 +53,27 @@ warnt deshalb beim ersten Start.
 daneben der Verlauf. Wer `plan_download_mbps` und `plan_upload_mbps` setzt, bekommt den
 gebuchten Tarif als gestrichelte Linie in den Graphen.
 
+Eigene Server (LibreSpeed oder OpenSpeedTest, etwa ein NAS im Heimnetz) trägt man über
+**+ Eigenen Server** in der Serverliste ein oder direkt in die Datei:
+
+```json
+"custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
+```
+
+Flux wählt eigene Server nie von selbst aus.
+
+## Datenschutz
+
+Beim Überfahren des LAN/WLAN-Zeichens fragt Flux bei [ipinfo.io](https://ipinfo.io) nach
+Anbieter und öffentlicher IP, nicht vorher. Mit `"isp_lookup": false` unterbleibt das; die
+IP kommt dann von Cloudflare. Die IP wird nicht gespeichert und nicht exportiert.
+
 ## Lizenz
 
 GPL-3.0, siehe [LICENSE](LICENSE).
+
+## Tests
+
+```bash
+python -m unittest discover tests
+```
