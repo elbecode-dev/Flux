@@ -33,7 +33,9 @@ Rectangle {
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             PathSvg {
-                path: root.glyph === "min" ? "M3.5,8 H12.5" : "M4,4 L12,12 M12,4 L4,12"
+                path: root.glyph === "min" ? "M3.5,8 H12.5"
+                    : root.glyph === "info" ? "M2.5,8 A5.5,5.5 0 1 0 13.5,8 A5.5,5.5 0 1 0 2.5,8 M8,7.5 V11 M8,5 V5.2"
+                    : "M4,4 L12,12 M12,4 L4,12"
             }
         }
     }

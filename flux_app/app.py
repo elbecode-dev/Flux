@@ -11,7 +11,7 @@ from PyQt6.QtGui import QFontDatabase, QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuickControls2 import QQuickStyle
 
-from . import engine, netinfo
+from . import __version__, engine, netinfo
 from .config import Config
 from .history import HistoryModel
 
@@ -363,6 +363,7 @@ def main() -> int:
     app = QGuiApplication(sys.argv)
     app.setApplicationName("flux-app")
     app.setApplicationDisplayName("Flux")
+    app.setApplicationVersion(__version__)
     app.setDesktopFileName("flux-app")
     app.setWindowIcon(QIcon(str(ROOT / "icon.svg")))
     QQuickStyle.setStyle("Basic")

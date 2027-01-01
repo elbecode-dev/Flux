@@ -55,6 +55,12 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         appWindow: window
+        onAboutRequested: about.open()
+    }
+
+    About {
+        id: about
+        cornerRadius: window.framed ? 12 : 0
     }
 
     ColumnLayout {
