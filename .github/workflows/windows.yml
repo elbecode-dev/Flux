@@ -1,0 +1,56 @@
+name: Windows-Build
+
+# Nur auf Knopfdruck und für Versions-Tags, damit das Minutenkontingent geschont wird.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r packaging/requirements-windows.txt
+      - name: Oberfläche aus dem Quellcode laden
+        run: python packaging/smoke.py
+      - name: Kurzmessung
+        # Server drosseln Rechenzentren manchmal; das soll den Build nicht aufhalten.
+        continue-on-error: true
+        run: python packaging/smoke.py --measure
+      - name: .exe bauen
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name Flux --paths .
+          --icon packaging/flux.ico
+          --add-data "flux_app/qml;flux_app/qml"
+          --add-data "flux_app/icon.svg;flux_app"
+          packaging/start.py
+      - name: .exe starten
+        shell: pwsh
+        run: |
+          Start-Process dist/Flux.exe
+          $shown = $false
+          foreach ($second in 1..60) {
+              Start-Sleep 1
+              if (Get-Process Flux -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Flux') {
+                  $shown = $true
+                  break
+              }
+          }
+          Get-Process Flux -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $shown) { throw 'Flux.exe zeigt kein Fenster' }
+          'Fenster da nach {0} s, {1:N1} MB' -f $second, ((Get-Item dist/Flux.exe).Length / 1MB)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Flux-Windows
+          path: dist/Flux.exe
+          if-no-files-found: error

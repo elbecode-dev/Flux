@@ -1,0 +1,4 @@
+# Genau die Pakete, die ins AppImage wandern (Prüfsummen von PyPI).
+PyQt6==6.12.2 --hash=sha256:aa4248c59ce457e597cc78efcbd2c16eafa072c875c865acda21de590548a03a
+PyQt6-Qt6==6.12.1 --hash=sha256:33208952342131e0477a461e31c654b679fa71b2b32af96422587ed0ea3e47ca
+PyQt6-sip==13.13.2 --hash=sha256:1adf95358811549233140c56c80c63150df03b334360007b03809a60e4df8e18
