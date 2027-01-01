@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 1.3.1
 
 - Windows: startet deutlich schneller; statt einer einzelnen `.exe` gibt es ein ZIP mit
   einem schlanken Programmordner
