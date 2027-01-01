@@ -1,79 +1,204 @@
-# Flux
+<div align="center">
 
-Kleine Speedtest-App für Linux und Windows in Python mit PyQt6 und QML: Download, Upload,
-Ping, Jitter und Ping unter Last (Bufferbloat), mit Live-Graph und Verlauf.
+**English** · [Deutsch](README.de.md)
 
-Gemessen wird gegen Cloudflare und öffentliche LibreSpeed-Server. Ein Test überträgt je
-nach Leitung viele hundert Megabyte, bei schnellen Anschlüssen auch mehrere Gigabyte.
+<img src="docs/art/banner-en.svg" width="100%" alt="Flux: a small hopping droplet called Fluxi. Is it the internet, or is it just me? Let's ask Fluxi.">
 
-## Bedienung
+<br><br>
 
-| Taste | Wirkung |
+![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2a56d8?style=flat-square)
+![Platform: Linux and Windows](https://img.shields.io/badge/Made_for-Linux_%7C_Windows-0f7c93?style=flat-square)
+![Made with Python, PyQt6 and QML](https://img.shields.io/badge/Made_with-Python_%2B_PyQt6_%2B_QML-cf5a22?style=flat-square)
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a-coffee-7b3fb5?style=flat-square&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/elbecode)
+[![Website](https://img.shields.io/badge/Web-www.elbecode.dev-22b8cf?style=flat-square)](https://www.elbecode.dev)
+
+[**Install**](#-install) · [**How it works**](#-tested-in-three-steps) · [**Look around**](#-a-little-house-tour) · [**Manners**](#-a-speed-test-with-manners) · [**Questions**](#-frequently-asked)
+
+</div>
+
+## 👋 Hi there!
+
+The video buffers. The download crawls. Somebody in the next room shouts "Is the internet broken?" You would like to know that too.
+
+**Flux measures your line and tells you in one window how it is doing:** download, upload, ping, jitter, and how nervous your ping gets while the line is busy. One big button, no ads, no dancing banners, no "Your PC may be slow!".
+
+> [!NOTE]
+> The app itself currently speaks German. The buttons are few, and "Start" means what you think.
+
+## 💧 Meet Fluxi
+
+<div align="center">
+<img src="docs/art/fluxi-en.svg" width="760" alt="Fluxi waiting, measuring with wind in the face, and happy when done">
+</div>
+
+Fluxi is a droplet who takes bandwidth personally. Lives next to the app's name, holds very still while you read, and gets a faceful of wind while measuring. Poke for a smile.
+
+## 🚀 Tested in three steps
+
+| 1. Press | 2. Watch | 3. Know |
+|:---:|:---:|:---:|
+| <img src="docs/images/step-1.webp" width="250" alt="Flux before a test, with the big Start button and the history below"> | <img src="docs/images/step-2.webp" width="270" alt="Flux while measuring the download, with a live value and graph"> | <img src="docs/images/step-3.webp" width="270" alt="Finished test with download, upload, ping, jitter and grade"> |
+| <kbd>Space</kbd> or the big button. The fastest public server is already picked. | The number counts, the graph grows, and your line does some honest work. | Your result, a grade, a spot in the history, and a one-line version to paste anywhere. |
+
+The grade is about **bufferbloat**: how much longer a ping takes while the line is full. It decides whether your video call stutters when someone else starts a download.
+
+| Grade | Extra delay under load | Feels like |
+|:---:|---|---|
+| 🟢&nbsp;**A+ / A** | under 30 ms | Call, game and download, all at once. |
+| 🟡&nbsp;**B / C** | 30 to 200 ms | "Sorry, you froze for a second." |
+| 🔴&nbsp;**D / F** | 200 ms and more | Everyone waits for the download. |
+
+## 🏠 A little house tour
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/servers.webp" alt="Server list sorted by ping, with an own server on top"> | <img src="docs/images/tooltip.webp" alt="Tooltip with provider, IPv4 and IPv6 and a masked public IP address"> |
+| **The front door: Servers**<br>Sorted by ping. Cloudflare and public LibreSpeed servers, plus your own. | **The nameplate: LAN / WLAN**<br>Hover to see your provider, IPv4/IPv6 and your public IP, politely masked. A click copies it. |
+| <img src="docs/images/export.webp" alt="History with average, best value and the export menu"> | <img src="docs/images/own-server.webp" alt="Dialog for adding an own LibreSpeed or OpenSpeedTest server"> |
+| **The diary: History**<br>Average and best value included. Export as CSV or JSON, handy when you call your provider. | **The spare room: Your own server**<br>Add a LibreSpeed or OpenSpeedTest server, for example on your NAS, and test your home network. |
+
+*All screenshots show made-up sample data.*
+
+## 🕵️ Honest results
+
+A speed test is easily fooled. Flux tries not to be.
+
+**Somebody else is using the line?** Before every test, Flux listens for one second. If your computer is already busy (a game update, a cloud sync), you are told:
+
+<div align="center">
+<img src="docs/images/warning.webp" width="560" alt="Warning: 42 Mbps of background traffic detected, the result may be skewed">
+</div>
+
+**Packets going missing?** Flux pings the test server during the test. At 0 % you see nothing at all. Above that, a small tag appears:
+
+<div align="center">
+<img src="docs/images/loss.webp" width="560" alt="Ping card with a small tag showing 1.5 percent packet loss">
+</div>
+
+**And a few more nice touches:**
+
+- 📋 **Brag in one line:** `Flux · CF·FRA · ↓ 205 Mbps · ↑ 38.4 Mbps · 13.8 ms · Bufferbloat A`
+- 📏 **Before and after:** click a history entry and it stays in the graph as a reference line. New router, new cable, new excuses.
+- 🔢 **Mbps or MB/s:** click the download or upload card to switch.
+- 💸 **Did you get what you pay for?** Put your plan into the settings file and it shows as a dashed line.
+- ⚡ **Light on its feet:** no web browser in disguise, no tray icon, nothing running once you close it.
+
+## 📦 Install
+
+**Linux, into your application menu** (Python 3, PyQt6 and Qt 6.9 or newer):
+
+```bash
+git clone https://github.com/elbecode-dev/Flux.git
+cd Flux
+./install.sh
+```
+
+On Arch and CachyOS the two packages are `python-pyqt6` and `qt6-declarative`.
+
+| I want to … | Then … |
 |---|---|
-| Leertaste | Test starten oder abbrechen |
-| R | Server neu prüfen und nach Ping sortieren |
-| Strg+C | Letztes Ergebnis als Einzeiler kopieren |
-| Esc | Dialog schließen, Referenzlinie lösen |
+| **use any other distribution** | build an AppImage with `./packaging/build-appimage.sh` and run `./dist/Flux-x86_64.AppImage`. It brings its own Python and Qt (x86_64, glibc 2.34 or newer). |
+| **update** | run `git pull`, then `./install.sh` again |
+| **say goodbye** | run `./install.sh --uninstall`. Your history stays, in case you miss Fluxi. |
 
-Im Verlauf setzt ein Klick auf eine Zeile die Referenzlinie, das Symbol rechts kopiert sie.
-**Export** legt den ganzen Verlauf als CSV (Semikolon, Dezimalkomma) oder JSON in den
-Download-Ordner.
+Under X11 some systems also need `libxcb-cursor0`.
 
-Vor jedem Test schaut Flux eine Sekunde lang, ob schon Verkehr läuft, und warnt ab 5 Mbps.
-Paketverlust wird während des Tests per Ping an den Testserver gemessen und nur angezeigt,
-wenn er über 0 % liegt. Antwortet ein Server nicht auf Ping, bleibt der Wert leer.
+**Windows:** GitHub builds the `.exe`. Start **Actions → Windows-Build → Run workflow** and download the artifact `Flux-Windows`. It is not signed, so Windows SmartScreen warns you on first start.
 
-## Linux
+| You run | How well we know it |
+|---|---|
+| CachyOS | This is home. Flux is built and tried here. |
+| Other Linux | The AppImage is made for it, but we haven't tried it. Report back! |
+| Windows | GitHub builds it, runs the tests and opens the window. Daily life is still untested. |
 
-**AppImage** (bringt Python und Qt selbst mit, x86_64, ab glibc 2.34):
+## 🤝 A speed test with manners
 
-```bash
-./packaging/build-appimage.sh
-./dist/Flux-x86_64.AppImage
-```
+- **It is hungry, and says so.** One test moves many hundreds of megabytes, on fast lines several gigabytes. Think twice on a mobile hotspot.
+- **No account, no tracking, no ads.**
+- **You know who it talks to:** librespeed.org for the server list, the public servers for a short ping, Cloudflare and the server you picked for the test. Each of them sees your IP address, as any website does.
+- **Your provider lookup waits for you.** Only when you hover over the LAN/WLAN badge, Flux asks [ipinfo.io](https://ipinfo.io). Set `"isp_lookup": false` to switch that off. The IP is neither stored nor exported.
+- **Your history stays home**, in a small file on your computer.
 
-Unter X11 fehlt auf manchen Systemen das Paket `libxcb-cursor0`.
+## 💬 Frequently asked
 
-**Installation ins Anwendungsmenü** mit den Paketen der Distribution (Qt 6.9 oder neuer):
+**Why is my result lower than my contract says?**<br>
+Wi-Fi, a busy line or a far-away server. Try a cable and a second server before you call anyone.
 
-```bash
-./install.sh              # installieren oder aktualisieren
-./install.sh --uninstall  # entfernen, der Verlauf bleibt
-```
+**Why do two tests differ?**<br>
+The internet is a shared place. That is what the average below the history is for.
 
-## Windows
+**Why is there no packet loss value for my server?**<br>
+Some servers don't answer pings. Flux then shows nothing rather than a guess.
 
-Die `Flux.exe` baut GitHub: unter **Actions → Windows-Build → Run workflow** starten und
-danach das Artefakt `Flux-Windows` herunterladen. Die Datei ist nicht signiert, Windows
-warnt deshalb beim ersten Start.
+**Does it measure in the background?**<br>
+No. It measures when you say so.
 
-## Einstellungen
+**Were any droplets harmed?**<br>
+No. Every test drop is fully recycled.
 
-`config.json` liegt unter `~/.local/share/flux-app/` (Windows: `%LOCALAPPDATA%\flux-app\`),
-daneben der Verlauf. Wer `plan_download_mbps` und `plan_upload_mbps` setzt, bekommt den
-gebuchten Tarif als gestrichelte Linie in den Graphen.
+## ⌨️ For keyboard people
 
-Eigene Server (LibreSpeed oder OpenSpeedTest, etwa ein NAS im Heimnetz) trägt man über
-**+ Eigenen Server** in der Serverliste ein oder direkt in die Datei:
+| Key | Action |
+|---|---|
+| <kbd>Space</kbd> | Start or cancel a test |
+| <kbd>R</kbd> | Ping the servers again and sort them |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the last result as one line |
+| <kbd>Esc</kbd> | Close the dialog, remove the reference line |
+
+<details>
+<summary>⚙️ Settings file</summary>
+
+<br>
+
+`config.json` lives in `~/.local/share/flux-app/` (Windows: `%LOCALAPPDATA%\flux-app\`), next to the history.
 
 ```json
-"custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
+{
+  "plan_download_mbps": 250,
+  "plan_upload_mbps": 40,
+  "isp_lookup": true,
+  "custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
+}
 ```
 
-Flux wählt eigene Server nie von selbst aus.
+Flux never picks your own server by itself.
 
-## Datenschutz
+</details>
 
-Beim Überfahren des LAN/WLAN-Zeichens fragt Flux bei [ipinfo.io](https://ipinfo.io) nach
-Anbieter und öffentlicher IP, nicht vorher. Mit `"isp_lookup": false` unterbleibt das; die
-IP kommt dann von Cloudflare. Die IP wird nicht gespeichert und nicht exportiert.
+## 🛠️ Lend a hand
 
-## Lizenz
+Found a bug, or have an idea? Open an [issue](https://github.com/elbecode-dev/Flux/issues), in English or German, or write to [hallo@elbecode.dev](mailto:hallo@elbecode.dev). We are happy about every message.
 
-GPL-3.0, siehe [LICENSE](LICENSE).
+<details>
+<summary>For developers: run, test and find your way around</summary>
 
-## Tests
+<br>
 
 ```bash
-python -m unittest discover tests
+python -m flux_app                    # run from the source folder
+python -m unittest discover tests     # tests, no internet needed
+python packaging/smoke.py --measure   # load the window and do a short real measurement
 ```
+
+- `flux_app/engine.py`: servers and measurement, plain Python
+- `flux_app/probes.py`: packet loss and background traffic
+- `flux_app/app.py`: connects both to the interface
+- `flux_app/qml/`: the window; `Mascot.qml` is Fluxi
+
+Code comments are in German.
+
+</details>
+
+## ☕ Coffee
+
+<a href="https://buymeacoffee.com/elbecode"><img src="docs/art/coffee-qr.webp" align="right" width="170" alt="QR code to buymeacoffee.com/elbecode"></a>
+
+Flux is free and stays that way. Did it settle an argument about the Wi-Fi, and you feel like saying thanks? Then [buy us a coffee](https://buymeacoffee.com/elbecode). Fluxi only drinks water anyway.
+
+<br clear="right">
+
+<div align="center">
+
+<sub>© 2026 Christian ([elbecode.dev](https://www.elbecode.dev)) · [GPL-3.0](LICENSE): you may use, change and share it. If you share a modified version, it stays open under the same license.</sub>
+
+</div>
