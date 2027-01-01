@@ -92,7 +92,7 @@ Ein Speedtest lässt sich leicht täuschen. Flux gibt sich Mühe, es nicht zu se
 | Du nutzt | Nimm | Dann |
 |---|---|---|
 | **Linux** (x86_64, ab glibc 2.34) | `Flux-x86_64.AppImage` | `chmod +x Flux-x86_64.AppImage` und starten. Python und Qt sind dabei. |
-| **Windows** | `Flux.exe` | Doppelklick. Sie ist nicht signiert, deshalb warnt Windows beim ersten Start. |
+| **Windows** | `Flux-Windows.zip` | Entpacken, dann im Ordner `Flux` die `Flux.exe` doppelklicken. Der Ordner muss zusammenbleiben. Sie ist nicht signiert, deshalb warnt Windows beim ersten Start. |
 
 Unter X11 fehlt auf manchen Systemen noch `libxcb-cursor0`.
 

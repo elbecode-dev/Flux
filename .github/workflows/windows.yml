@@ -30,16 +30,11 @@ jobs:
         continue-on-error: true
         run: python packaging/smoke.py --measure
       - name: .exe bauen
-        run: >
-          pyinstaller --noconfirm --onefile --windowed --name Flux --paths .
-          --icon packaging/flux.ico
-          --add-data "flux_app/qml;flux_app/qml"
-          --add-data "flux_app/icon.svg;flux_app"
-          packaging/start.py
+        run: pyinstaller --noconfirm packaging/flux-windows.spec
       - name: .exe starten
         shell: pwsh
         run: |
-          Start-Process dist/Flux.exe
+          Start-Process dist/Flux/Flux.exe
           $shown = $false
           foreach ($second in 1..60) {
               Start-Sleep 1
@@ -50,9 +45,15 @@ jobs:
           }
           Get-Process Flux -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not $shown) { throw 'Flux.exe zeigt kein Fenster' }
-          'Fenster da nach {0} s, {1:N1} MB' -f $second, ((Get-Item dist/Flux.exe).Length / 1MB)
+          "Fenster da nach $second s"
+      - name: ZIP packen
+        shell: pwsh
+        run: |
+          Start-Sleep 2  # Windows gibt die Dateien des beendeten Prozesses verzögert frei
+          Compress-Archive -Path dist/Flux -DestinationPath dist/Flux-Windows.zip
+          '{0:N1} MB' -f ((Get-Item dist/Flux-Windows.zip).Length / 1MB)
       - uses: actions/upload-artifact@v7
         with:
-          name: Flux-Windows
-          path: dist/Flux.exe
+          path: dist/Flux-Windows.zip
+          archive: false  # sonst steckt das ZIP noch einmal in einem ZIP
           if-no-files-found: error

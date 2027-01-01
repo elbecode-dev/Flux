@@ -92,7 +92,7 @@ A speed test is easily fooled. Flux tries not to be.
 | You use | Take | Then |
 |---|---|---|
 | **Linux** (x86_64, glibc 2.34 or newer) | `Flux-x86_64.AppImage` | `chmod +x Flux-x86_64.AppImage`, then start it. It brings its own Python and Qt. |
-| **Windows** | `Flux.exe` | Double-click. It is not signed, so Windows SmartScreen warns you on first start. |
+| **Windows** | `Flux-Windows.zip` | Unzip, then double-click `Flux.exe` in the `Flux` folder. Keep the folder together. It is not signed, so Windows SmartScreen warns you on first start. |
 
 Under X11 some systems also need `libxcb-cursor0`.
 

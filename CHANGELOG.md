@@ -1,5 +1,10 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Windows: startet deutlich schneller; statt einer einzelnen `.exe` gibt es ein ZIP mit
+  einem schlanken Programmordner
+
 ## 1.3.0
 
 - Themes wie in Flusel und TaskDeck: Design System, Hell oder Dunkel, dazu die Farbthemen
