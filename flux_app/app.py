@@ -9,17 +9,29 @@ import time
 from pathlib import Path
 
 from PyQt6.QtCore import (
-    QObject, QStandardPaths, QThread, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot,
+    QLocale, QObject, QStandardPaths, QThread, QTimer, QTranslator, QUrl, pyqtProperty,
+    pyqtSignal, pyqtSlot,
 )
 from PyQt6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication, QIcon
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuickControls2 import QQuickStyle
 
-from . import __version__, custom, engine, netinfo, netmeta, probes, report
+from . import __version__, custom, engine, i18n, netinfo, netmeta, probes, report
 from .config import Config
 from .history import HistoryModel
+from .i18n import tr
 
 ROOT = Path(__file__).resolve().parent
+
+
+class Translator(QTranslator):
+    """Bedient qsTr() in QML aus der Tabelle in i18n.py."""
+
+    def translate(self, context, source, disambiguation=None, n=-1) -> str:
+        return i18n.tr(source)
+
+    def isEmpty(self) -> bool:
+        return False
 
 
 class DiscoveryWorker(QThread):
@@ -74,7 +86,7 @@ class TestWorker(QThread):
 
     def run(self) -> None:
         cancelled = self.isInterruptionRequested
-        step = "Verbindung"
+        step = tr("Verbindung")
         probe = None
         try:
             # Erst schauen, ob die Leitung frei ist, bevor Flux selbst Verkehr erzeugt.
@@ -90,7 +102,7 @@ class TestWorker(QThread):
             probe = probes.LossProbe(latency.target)
             probe.start()
             for upload in (False, True) if self.server.up_url else (False,):
-                step = "Upload" if upload else "Download"
+                step = tr("Upload") if upload else tr("Download")
                 self.phaseChanged.emit("upload" if upload else "download")
 
                 def on_sample(frac: float, mbps: float, loaded: float | None, upload=upload) -> None:
@@ -128,11 +140,15 @@ class Controller(QObject):
     netInfoChanged = pyqtSignal()
     toast = pyqtSignal(str, str)  # (Meldung, Ordner zum Öffnen oder leer)
     serverAdded = pyqtSignal(str)  # Fehlermeldung, leer bei Erfolg
+    languageChanged = pyqtSignal()
 
     def __init__(self):
         super().__init__()
         self._history = HistoryModel(self)
         self._config = Config()
+        i18n.set_language(i18n.resolve(self._config.language, QLocale.system().uiLanguages()))
+        self._translator = Translator(self)
+        QGuiApplication.installTranslator(self._translator)
         self._reference = (0.0, -1.0, -1.0, "")  # (Zeitstempel, Download, Upload, Beschriftung)
         self._network = netinfo.active_connection()
         self._loaded = {"down": -1.0, "up": -1.0}
@@ -199,6 +215,10 @@ class Controller(QObject):
     def liveSpeed(self):
         return self._live
 
+    @pyqtProperty(str, notify=languageChanged)
+    def language(self):
+        return i18n.language()
+
     @pyqtProperty(str, notify=unitChanged)
     def unit(self):
         return self._config.unit
@@ -233,7 +253,7 @@ class Controller(QObject):
 
     @pyqtProperty(str, notify=networkChanged)
     def network(self):
-        return self._network[0]
+        return tr(self._network[0])
 
     @pyqtProperty(str, notify=networkChanged)
     def networkInterface(self):
@@ -263,7 +283,8 @@ class Controller(QObject):
     def warning(self):
         if self._background <= probes.BACKGROUND_LIMIT_MBPS:
             return ""
-        return f"⚠ {self._background:.0f} Mbps Hintergrundlast erkannt – Ergebnis evtl. verfälscht"
+        text = tr("⚠ {mbps} Mbps Hintergrundlast erkannt – Ergebnis evtl. verfälscht")
+        return text.format(mbps=f"{self._background:.0f}")
 
     @pyqtProperty(bool, notify=changed)
     def resultReady(self):
@@ -293,7 +314,11 @@ class Controller(QObject):
 
     @pyqtProperty(list, notify=serversChanged)
     def servers(self):
-        return [s.name if ms is None else f"{s.name}  —  {ms:.0f} ms" for s, ms in self._servers]
+        labels = []
+        for server, ms in self._servers:
+            name = server.name if server.up_url else f"{server.name} · {tr('nur ↓')}"
+            labels.append(name if ms is None else f"{name}  —  {ms:.0f} ms")
+        return labels
 
     @pyqtProperty(bool, notify=serversChanged)
     def discovering(self):
@@ -333,6 +358,19 @@ class Controller(QObject):
             self._reference = (0.0, -1.0, -1.0, "")
             self.referenceChanged.emit()
 
+    @pyqtSlot(str)
+    def setLanguage(self, code: str) -> None:
+        if code not in i18n.LANGUAGES or code == i18n.language():
+            return
+        i18n.set_language(code)
+        self._config.set_language(code)
+        self._error = ""  # steht sonst in der alten Sprache da
+        self._history.retranslate()
+        self.languageChanged.emit()  # lädt über qml.retranslate() alle qsTr-Texte neu
+        for signal_ in (self.changed, self.serversChanged, self.serverIndexChanged,
+                        self.networkChanged, self.netInfoChanged, self.unitChanged):
+            signal_.emit()
+
     # --- Kopieren, Export, Netzinfo -------------------------------------------
 
     def _copy(self, text: str, message: str) -> None:
@@ -341,9 +379,9 @@ class Controller(QObject):
 
     def _copy_record(self, record: dict | None) -> None:
         if record is None:
-            self.toast.emit("Noch kein Ergebnis zum Kopieren", "")
+            self.toast.emit(tr("Noch kein Ergebnis zum Kopieren"), "")
         else:
-            self._copy(report.one_liner(record, self._config.unit), "Ergebnis kopiert")
+            self._copy(report.one_liner(record, self._config.unit), tr("Ergebnis kopiert"))
 
     @pyqtSlot()
     def copyLastResult(self) -> None:
@@ -359,9 +397,10 @@ class Controller(QObject):
         try:
             path = report.export(self._history.all_records(), kind, Path(location or Path.home()))
         except (OSError, ValueError, sqlite3.Error) as exc:
-            self.toast.emit(f"Export fehlgeschlagen: {exc}", "")
+            self.toast.emit(tr("Export fehlgeschlagen: {error}").format(error=exc), "")
             return
-        self.toast.emit(f"{kind.upper()} gespeichert in „{path.parent.name}“", str(path.parent))
+        message = tr("{kind} gespeichert in „{folder}“")
+        self.toast.emit(message.format(kind=kind.upper(), folder=path.parent.name), str(path.parent))
 
     @pyqtSlot(str)
     def openFolder(self, folder: str) -> None:
@@ -381,7 +420,7 @@ class Controller(QObject):
     @pyqtSlot()
     def copyIp(self) -> None:
         if ip := self._net_info.get("ip"):
-            self._copy(ip, "Öffentliche IP kopiert")
+            self._copy(ip, tr("Öffentliche IP kopiert"))
         else:
             self.requestNetworkInfo()
 
@@ -402,7 +441,7 @@ class Controller(QObject):
         try:
             url = custom.normalize_url(url)
         except ValueError:
-            self.serverAdded.emit("Das ist keine gültige Adresse.")
+            self.serverAdded.emit(tr("Das ist keine gültige Adresse."))
             return
         self._detect = DetectWorker(name.strip(), url, self)
         self._detect.detected.connect(self._on_detected)
@@ -514,7 +553,7 @@ class Controller(QObject):
         worker.deleteLater()
         if found is None:
             self.serversChanged.emit()
-            self.serverAdded.emit("Dort antwortet weder LibreSpeed noch OpenSpeedTest.")
+            self.serverAdded.emit(tr("Dort antwortet weder LibreSpeed noch OpenSpeedTest."))
             return
         entries = [e for e in self._config.custom_servers if e.get("url") != found["url"]]
         self._config.set_custom_servers([*entries, {"name": name, **found}])
@@ -587,7 +626,7 @@ class Controller(QObject):
             )
             self._result_ready = True
         except Exception as exc:
-            self._error = f"Verlauf konnte nicht gespeichert werden: {exc}"
+            self._error = tr("Verlauf konnte nicht gespeichert werden: {error}").format(error=exc)
 
     @pyqtSlot(str)
     def _on_failed(self, message: str) -> None:
@@ -625,6 +664,7 @@ def main() -> int:
 
     controller = Controller()
     qml = QQmlApplicationEngine()
+    controller.languageChanged.connect(qml.retranslate)
     qml.setInitialProperties({"backend": controller})
     qml.load(QUrl.fromLocalFile(str(ROOT / "qml" / "Main.qml")))
     if not qml.rootObjects():

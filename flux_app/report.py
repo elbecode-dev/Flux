@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .engine import bufferbloat_grade, server_tag
+from .i18n import language, tr
 
 STATS_ROWS = 10
 EXPORT_COLUMNS = (
@@ -37,7 +38,7 @@ def one_liner(record: dict, unit: str = "Mbps") -> str:
     if bloat := grade(record):
         parts.append(f"Bufferbloat {bloat}")
     if (record.get("loss") or 0) > 0:
-        parts.append(f"{record['loss']:.1f} % Paketverlust")
+        parts.append(f"{record['loss']:.1f} % {tr('Paketverlust')}")
     return " · ".join(parts)
 
 
@@ -64,34 +65,35 @@ def _exportable(record: dict) -> dict:
     return {
         "date": datetime.fromtimestamp(record["ts"]).strftime("%Y-%m-%d %H:%M:%S"),
         "server": record["server"],
-        "network": record.get("network") or "",
+        "network": tr(record.get("network") or ""),
         **{key: rounded(record.get(key)) for key in
            ("ping", "jitter", "down", "up", "loaded", "loss", "background")},
         "bufferbloat": grade(record),
     }
 
 
-def _cell(value) -> str:
+def _cell(value, comma: bool) -> str:
     if value is None:
         return ""
     if isinstance(value, float):
-        return f"{value}".replace(".", ",")
+        return f"{value}".replace(".", ",") if comma else f"{value}"
     # Servernamen stammen aus fremden Listen; Tabellenprogramme sollen sie nicht ausrechnen.
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
 def export(records: list[dict], kind: str, directory: Path) -> Path:
-    """Schreibt den Verlauf; CSV mit Semikolon und Dezimalkomma für deutsche Tabellen."""
+    """Schreibt den Verlauf; CSV auf Deutsch mit Semikolon und Dezimalkomma, sonst mit Komma."""
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"flux-verlauf-{datetime.now():%Y-%m-%d_%H%M%S}.{kind}"
+    path = directory / f"{tr('flux-verlauf')}-{datetime.now():%Y-%m-%d_%H%M%S}.{kind}"
     rows = [_exportable(r) for r in records]
+    german = language() == "de"
     if kind == "json":
         path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     elif kind == "csv":
         with path.open("w", newline="", encoding="utf-8-sig") as file:
-            writer = csv.writer(file, delimiter=";")
-            writer.writerow(title for _, title in EXPORT_COLUMNS)
-            writer.writerows([_cell(row[key]) for key, _ in EXPORT_COLUMNS] for row in rows)
+            writer = csv.writer(file, delimiter=";" if german else ",")
+            writer.writerow(tr(title) for _, title in EXPORT_COLUMNS)
+            writer.writerows([_cell(row[key], german) for key, _ in EXPORT_COLUMNS] for row in rows)
     else:
         raise ValueError(f"Unbekanntes Format: {kind}")
     return path

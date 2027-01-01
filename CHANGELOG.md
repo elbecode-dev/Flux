@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.2.0
+
+- Flux spricht Deutsch und Englisch: nach der Systemsprache, umschaltbar im Über-Dialog
+- Serverauswahl nach Standort: Server im eigenen Land zuerst, dazu neue in den USA und Singapur
+- CSV-Export auf Englisch mit Komma und Dezimalpunkt
+
 ## 1.1.0
 
 - Tastenkürzel: Leertaste (Test starten/abbrechen), R (Server neu prüfen), Strg+C (Ergebnis

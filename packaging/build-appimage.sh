@@ -65,7 +65,8 @@ cat > "$appdir/flux-app.desktop" <<'DESKTOP'
 Type=Application
 Name=Flux
 GenericName=Internet Speed Test
-Comment=Download, Upload, Ping und Jitter messen
+Comment=Measure download, upload, ping and jitter
+Comment[de]=Download, Upload, Ping und Jitter messen
 Exec=flux-app
 Icon=flux-app
 Terminal=false

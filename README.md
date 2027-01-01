@@ -22,9 +22,6 @@ The video buffers. The download crawls. Somebody in the next room shouts "Is the
 
 **Flux measures your line and tells you in one window how it is doing:** download, upload, ping, jitter, and how nervous your ping gets while the line is busy. One big button, no ads, no dancing banners, no "Your PC may be slow!".
 
-> [!NOTE]
-> The app itself currently speaks German. The buttons are few, and "Start" means what you think.
-
 ## 💧 Meet Fluxi
 
 <div align="center">
@@ -37,7 +34,7 @@ Fluxi is a droplet who takes bandwidth personally. Lives next to the app's name,
 
 | 1. Press | 2. Watch | 3. Know |
 |:---:|:---:|:---:|
-| <img src="docs/images/step-1.webp" width="250" alt="Flux before a test, with the big Start button and the history below"> | <img src="docs/images/step-2.webp" width="270" alt="Flux while measuring the download, with a live value and graph"> | <img src="docs/images/step-3.webp" width="270" alt="Finished test with download, upload, ping, jitter and grade"> |
+| <img src="docs/images/en/step-1.webp" width="250" alt="Flux before a test, with the big Start button and the history below"> | <img src="docs/images/en/step-2.webp" width="270" alt="Flux while measuring the download, with a live value and graph"> | <img src="docs/images/en/step-3.webp" width="270" alt="Finished test with download, upload, ping, jitter and grade"> |
 | <kbd>Space</kbd> or the big button. The fastest public server is already picked. | The number counts, the graph grows, and your line does some honest work. | Your result, a grade, a spot in the history, and a one-line version to paste anywhere. |
 
 The grade is about **bufferbloat**: how much longer a ping takes while the line is full. It decides whether your video call stutters when someone else starts a download.
@@ -52,9 +49,9 @@ The grade is about **bufferbloat**: how much longer a ping takes while the line 
 
 | | |
 |:---:|:---:|
-| <img src="docs/images/servers.webp" alt="Server list sorted by ping, with an own server on top"> | <img src="docs/images/tooltip.webp" alt="Tooltip with provider, IPv4 and IPv6 and a masked public IP address"> |
-| **The front door: Servers**<br>Sorted by ping. Cloudflare and public LibreSpeed servers, plus your own. | **The nameplate: LAN / WLAN**<br>Hover to see your provider, IPv4/IPv6 and your public IP, politely masked. A click copies it. |
-| <img src="docs/images/export.webp" alt="History with average, best value and the export menu"> | <img src="docs/images/own-server.webp" alt="Dialog for adding an own LibreSpeed or OpenSpeedTest server"> |
+| <img src="docs/images/en/servers.webp" alt="Server list with US servers sorted by ping and an own server on top"> | <img src="docs/images/en/tooltip.webp" alt="Tooltip with provider, IPv4 and IPv6 and a masked public IP address"> |
+| **The front door: Servers**<br>Picked for where you are and sorted by ping. Cloudflare and public LibreSpeed servers, plus your own. | **The nameplate: LAN / WLAN**<br>Hover to see your provider, IPv4/IPv6 and your public IP, politely masked. A click copies it. |
+| <img src="docs/images/en/export.webp" alt="History with average, best value and the export menu"> | <img src="docs/images/en/own-server.webp" alt="Dialog for adding an own LibreSpeed or OpenSpeedTest server"> |
 | **The diary: History**<br>Average and best value included. Export as CSV or JSON, handy when you call your provider. | **The spare room: Your own server**<br>Add a LibreSpeed or OpenSpeedTest server, for example on your NAS, and test your home network. |
 
 *All screenshots show made-up sample data.*
@@ -66,17 +63,18 @@ A speed test is easily fooled. Flux tries not to be.
 **Somebody else is using the line?** Before every test, Flux listens for one second. If your computer is already busy (a game update, a cloud sync), you are told:
 
 <div align="center">
-<img src="docs/images/warning.webp" width="560" alt="Warning: 42 Mbps of background traffic detected, the result may be skewed">
+<img src="docs/images/en/warning.webp" width="560" alt="Warning: 42 Mbps of background traffic detected, the result may be skewed">
 </div>
 
 **Packets going missing?** Flux pings the test server during the test. At 0 % you see nothing at all. Above that, a small tag appears:
 
 <div align="center">
-<img src="docs/images/loss.webp" width="560" alt="Ping card with a small tag showing 1.5 percent packet loss">
+<img src="docs/images/en/loss.webp" width="560" alt="Ping card with a small tag showing 1.5 percent packet loss">
 </div>
 
 **And a few more nice touches:**
 
+- 🌍 **Speaks English and German:** it follows your system, and you can switch in the About dialog.
 - 📋 **Brag in one line:** `Flux · CF·FRA · ↓ 205 Mbps · ↑ 38.4 Mbps · 13.8 ms · Bufferbloat A`
 - 📏 **Before and after:** click a history entry and it stays in the graph as a reference line. New router, new cable, new excuses.
 - 🔢 **Mbps or MB/s:** click the download or upload card to switch.
@@ -85,7 +83,16 @@ A speed test is easily fooled. Flux tries not to be.
 
 ## 📦 Install
 
-**Linux, into your application menu** (Python 3, PyQt6 and Qt 6.9 or newer):
+**Just download it** from the [latest release](https://github.com/elbecode-dev/Flux/releases/latest):
+
+| You use | Take | Then |
+|---|---|---|
+| **Linux** (x86_64, glibc 2.34 or newer) | `Flux-x86_64.AppImage` | `chmod +x Flux-x86_64.AppImage`, then start it. It brings its own Python and Qt. |
+| **Windows** | `Flux.exe` | Double-click. It is not signed, so Windows SmartScreen warns you on first start. |
+
+Under X11 some systems also need `libxcb-cursor0`.
+
+**Or into your application menu** on Linux, from the source code (Python 3, PyQt6 and Qt 6.9 or newer):
 
 ```bash
 git clone https://github.com/elbecode-dev/Flux.git
@@ -97,13 +104,9 @@ On Arch and CachyOS the two packages are `python-pyqt6` and `qt6-declarative`.
 
 | I want to … | Then … |
 |---|---|
-| **use any other distribution** | build an AppImage with `./packaging/build-appimage.sh` and run `./dist/Flux-x86_64.AppImage`. It brings its own Python and Qt (x86_64, glibc 2.34 or newer). |
 | **update** | run `git pull`, then `./install.sh` again |
 | **say goodbye** | run `./install.sh --uninstall`. Your history stays, in case you miss Fluxi. |
-
-Under X11 some systems also need `libxcb-cursor0`.
-
-**Windows:** GitHub builds the `.exe`. Start **Actions → Windows-Build → Run workflow** and download the artifact `Flux-Windows`. It is not signed, so Windows SmartScreen warns you on first start.
+| **build the downloads myself** | AppImage: `./packaging/build-appimage.sh`. Windows: **Actions → Windows-Build → Run workflow**. |
 
 | You run | How well we know it |
 |---|---|
@@ -120,6 +123,9 @@ Under X11 some systems also need `libxcb-cursor0`.
 - **Your history stays home**, in a small file on your computer.
 
 ## 💬 Frequently asked
+
+**I'm not in Germany. Will it work?**<br>
+Yes. Cloudflare is close to you almost anywhere, and Flux puts the public servers of your country first. How many there are depends on where you live: the USA has plenty, some countries none.
 
 **Why is my result lower than my contract says?**<br>
 Wi-Fi, a busy line or a far-away server. Try a cable and a second server before you call anyone.
@@ -156,6 +162,7 @@ No. Every test drop is fully recycled.
 {
   "plan_download_mbps": 250,
   "plan_upload_mbps": 40,
+  "language": "auto",
   "isp_lookup": true,
   "custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
 }

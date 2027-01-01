@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Popup {
     id: root
 
+    required property var backend
     property int cornerRadius: 12
 
     parent: Overlay.overlay
@@ -90,6 +91,27 @@ Popup {
             text: qsTr("elbecode · GPL-3.0")
             color: Theme.muted
             font.pixelSize: 11
+        }
+        // Sprachwahl; die Namen stehen absichtlich in der jeweiligen Sprache.
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 6
+            spacing: 6
+            Accessible.name: qsTr("Sprache")
+
+            Repeater {
+                model: [{ code: "de", label: "Deutsch" }, { code: "en", label: "English" }]
+                delegate: TextButton {
+                    id: choice
+                    required property var modelData
+                    readonly property bool current: root.backend.language === modelData.code
+                    text: modelData.label
+                    tone: current ? Theme.text : Theme.muted
+                    edge: current ? Theme.primary : Theme.borderStrong
+                    Accessible.checked: current
+                    onClicked: root.backend.setLanguage(modelData.code)
+                }
+            }
         }
         Button {
             id: done

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import socket
 import sqlite3
 import sys
@@ -11,13 +12,14 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from flux_app import custom, engine, netmeta, probes, report  # noqa: E402
+from flux_app import custom, engine, i18n, netmeta, probes, report  # noqa: E402
 from flux_app.history import HistoryModel  # noqa: E402
 
 
@@ -113,6 +115,98 @@ class ReportTest(unittest.TestCase):
             data = json.loads(report.export(rows, "json", Path(tmp)).read_text(encoding="utf-8"))
             self.assertIsNone(data[0]["up"])
             self.assertEqual(data[0]["loss"], 0.5)
+
+
+SOURCES = Path(__file__).resolve().parent.parent / "flux_app"
+LITERALS = r'\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*\+?\s*)+)[),]'
+
+
+def source_strings() -> set[str]:
+    """Alle Texte, die im Quellcode durch qsTr() oder tr() laufen."""
+    found = set()
+    for pattern, call in (("qml/*.qml", "qsTr"), ("*.py", r"(?<![\w.])tr")):
+        for path in SOURCES.glob(pattern):
+            for match in re.finditer(call + LITERALS, path.read_text(encoding="utf-8")):
+                found.add("".join(re.findall(r'"((?:[^"\\\n]|\\.)*)"', match[1])))
+    return found
+
+
+class LanguageTest(unittest.TestCase):
+    def tearDown(self):
+        i18n.set_language("de")
+
+    def test_every_text_has_an_english_version(self):
+        texts = source_strings() | {title for _, title in report.EXPORT_COLUMNS}
+        self.assertGreater(len(texts), 100)
+        self.assertEqual(sorted(texts - set(i18n.EN)), [])
+
+    def test_placeholders_survive_translation(self):
+        marks = re.compile(r"%\d|\{\w+\}")
+        for german, english in i18n.EN.items():
+            self.assertEqual(sorted(marks.findall(german)), sorted(marks.findall(english)), german)
+
+    def test_language_follows_system_unless_set(self):
+        self.assertEqual(i18n.resolve("auto", ["de-AT", "en"]), "de")
+        self.assertEqual(i18n.resolve("auto", ["en-US", "de"]), "en")
+        self.assertEqual(i18n.resolve("auto", []), "en")
+        self.assertEqual(i18n.resolve("de", ["en-US"]), "de")
+
+    def test_month_names_do_not_follow_the_system(self):
+        when = datetime(2026, 12, 31, 0, 5)
+        self.assertEqual(i18n.short_time(when), "31.12. 00:05")
+        i18n.set_language("en")
+        self.assertEqual(i18n.short_time(when), "Dec 31 00:05")
+
+    def test_english_one_liner_and_csv(self):
+        i18n.set_language("en")
+        self.assertTrue(report.one_liner(record(loss=1.5)).endswith("1.5 % packet loss"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = report.export([record(network="WLAN")], "csv", Path(tmp))
+            self.assertTrue(path.name.startswith("flux-history-"))
+            with path.open(encoding="utf-8-sig", newline="") as file:
+                header, line = list(csv.reader(file))
+        values = dict(zip(header, line))
+        self.assertEqual((values["Download Mbps"], values["Connection"]), ("205.4", "Wi-Fi"))
+
+
+class LocationTest(unittest.TestCase):
+    def test_names_from_the_public_list(self):
+        for raw, code, name in (
+            ("Los Angeles, United States (1) (Clouvider)", "US", "US · Los Angeles (Clouvider)"),
+            ("Grand Rapids, Michigan (RackGenius)", "US", "US · Grand Rapids (RackGenius)"),
+            ("Argalasti, Magnesia, Greece (Cosmote)", "GR", "GR · Argalasti (Cosmote)"),
+            ("Irgendwo ohne Land", "", "Irgendwo ohne Land"),
+        ):
+            self.assertEqual(engine._parse_name(raw), (code, name))
+
+    def _discover(self, country: str):
+        cities = [f"City{n}, United States (US{n})" for n in range(12)]
+        cities += [f"Stadt{n}, Germany (DE{n})" for n in range(12)]
+        listing = [{"name": name, "server": f"https://s{n}.example/", "dlURL": "garbage.php",
+                    "ulURL": "empty.php"} for n, name in enumerate(cities)]
+
+        def text(url):
+            return f"colo=XXX\nloc={country}\n" if "cdn-cgi" in url else json.dumps(listing)
+
+        def latency(url):
+            number = re.match(r"https://s(\d+)\.", url)
+            if number:  # die deutschen sind von hier aus die schnelleren
+                return 100.0 + int(number[1]) if int(number[1]) < 12 else 10.0 + int(number[1])
+            return 5.0 if "cloudflare" in url else None
+
+        with mock.patch.object(engine, "_get_text", text), mock.patch.object(engine, "_quick_latency", latency):
+            return [server.name[:2] for server, _ in engine.discover_servers()[0][1:]]
+
+    def test_servers_of_the_own_country_come_first_choice(self):
+        american = self._discover("US")
+        self.assertEqual((american.count("US"), american.count("DE")), (10, 4))
+        german = self._discover("DE")
+        self.assertEqual((german.count("DE"), german.count("US")), (10, 4))
+
+    def test_tags_of_new_names(self):
+        self.assertEqual(engine.server_tag("US · Ashburn (Hetzner)"), "IAD")
+        self.assertEqual(engine.server_tag("US · New York (Clouvider)"), "NYC")
+        self.assertEqual(engine.server_tag("Eigener · Alter NAS"), "AlterN")
 
 
 class HistoryTest(unittest.TestCase):

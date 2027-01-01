@@ -50,7 +50,7 @@ Die Note gilt dem **Bufferbloat**: wie viel länger ein Ping braucht, während d
 | | |
 |:---:|:---:|
 | <img src="docs/images/servers.webp" alt="Serverliste nach Ping sortiert, oben ein eigener Server"> | <img src="docs/images/tooltip.webp" alt="Hinweis mit Anbieter, IPv4 und IPv6 und maskierter öffentlicher IP"> |
-| **Die Haustür: Server**<br>Nach Ping sortiert. Cloudflare und öffentliche LibreSpeed-Server, dazu deine eigenen. | **Das Klingelschild: LAN / WLAN**<br>Drüberfahren zeigt Anbieter, IPv4/IPv6 und deine öffentliche IP, anständig maskiert. Ein Klick kopiert sie. |
+| **Die Haustür: Server**<br>Passend zu deinem Standort und nach Ping sortiert. Cloudflare und öffentliche LibreSpeed-Server, dazu deine eigenen. | **Das Klingelschild: LAN / WLAN**<br>Drüberfahren zeigt Anbieter, IPv4/IPv6 und deine öffentliche IP, anständig maskiert. Ein Klick kopiert sie. |
 | <img src="docs/images/export.webp" alt="Verlauf mit Durchschnitt, Bestwert und Export-Menü"> | <img src="docs/images/own-server.webp" alt="Dialog für einen eigenen LibreSpeed- oder OpenSpeedTest-Server"> |
 | **Das Tagebuch: Verlauf**<br>Mit Durchschnitt und Bestwert. Export als CSV oder JSON, praktisch beim Anruf bei der Störungsstelle. | **Das Gästezimmer: Eigener Server**<br>Trag einen LibreSpeed- oder OpenSpeedTest-Server ein, zum Beispiel auf deinem NAS, und teste dein Heimnetz. |
 
@@ -74,6 +74,7 @@ Ein Speedtest lässt sich leicht täuschen. Flux gibt sich Mühe, es nicht zu se
 
 **Und noch ein paar Kleinigkeiten:**
 
+- 🌍 **Spricht Deutsch und Englisch:** wie dein System, umschaltbar im Über-Dialog.
 - 📋 **Angeben in einer Zeile:** `Flux · CF·FRA · ↓ 205 Mbps · ↑ 38.4 Mbps · 13.8 ms · Bufferbloat A`
 - 📏 **Vorher und nachher:** Ein Klick auf einen Eintrag im Verlauf lässt ihn als Referenzlinie im Graphen stehen. Neuer Router, neues Kabel, neue Ausreden.
 - 🔢 **Mbps oder MB/s:** Ein Klick auf die Download- oder Upload-Karte wechselt.
@@ -82,7 +83,16 @@ Ein Speedtest lässt sich leicht täuschen. Flux gibt sich Mühe, es nicht zu se
 
 ## 📦 Installieren
 
-**Linux, ins Anwendungsmenü** (Python 3, PyQt6 und Qt 6.9 oder neuer):
+**Einfach herunterladen** aus dem [neuesten Release](https://github.com/elbecode-dev/Flux/releases/latest):
+
+| Du nutzt | Nimm | Dann |
+|---|---|---|
+| **Linux** (x86_64, ab glibc 2.34) | `Flux-x86_64.AppImage` | `chmod +x Flux-x86_64.AppImage` und starten. Python und Qt sind dabei. |
+| **Windows** | `Flux.exe` | Doppelklick. Sie ist nicht signiert, deshalb warnt Windows beim ersten Start. |
+
+Unter X11 fehlt auf manchen Systemen noch `libxcb-cursor0`.
+
+**Oder unter Linux ins Anwendungsmenü**, aus dem Quellcode (Python 3, PyQt6 und Qt 6.9 oder neuer):
 
 ```bash
 git clone https://github.com/elbecode-dev/Flux.git
@@ -94,13 +104,9 @@ Unter Arch und CachyOS heißen die beiden Pakete `python-pyqt6` und `qt6-declara
 
 | Ich will … | Dann … |
 |---|---|
-| **eine andere Distribution nutzen** | baust du mit `./packaging/build-appimage.sh` ein AppImage und startest `./dist/Flux-x86_64.AppImage`. Es bringt Python und Qt selbst mit (x86_64, ab glibc 2.34). |
 | **aktualisieren** | `git pull`, dann noch einmal `./install.sh` |
 | **Tschüss sagen** | `./install.sh --uninstall`. Der Verlauf bleibt, falls du Fluxi vermisst. |
-
-Unter X11 fehlt auf manchen Systemen noch `libxcb-cursor0`.
-
-**Windows:** Die `.exe` baut GitHub. Unter **Actions → Windows-Build → Run workflow** starten und das Artefakt `Flux-Windows` herunterladen. Sie ist nicht signiert, deshalb warnt Windows beim ersten Start.
+| **die Downloads selbst bauen** | AppImage: `./packaging/build-appimage.sh`. Windows: **Actions → Windows-Build → Run workflow**. |
 
 | Du nutzt | So gut kennen wir das |
 |---|---|
@@ -153,6 +159,7 @@ Nein. Jeder Testtropfen wird vollständig wiederverwertet.
 {
   "plan_download_mbps": 250,
   "plan_upload_mbps": 40,
+  "language": "auto",
   "isp_lookup": true,
   "custom_servers": [{"name": "NAS", "url": "http://192.168.1.10:3000"}]
 }

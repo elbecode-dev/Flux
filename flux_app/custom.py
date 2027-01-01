@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from .engine import USER_AGENT, Server, _connect, _librespeed
 
-PREFIX = "Eigener · "
+PREFIX = "⌂ "
 TYPES = ("librespeed", "openspeedtest")
 
 

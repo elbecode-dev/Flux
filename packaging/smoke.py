@@ -51,6 +51,7 @@ def interface() -> int:
     print("Oberfläche geladen:", loaded)
     print("Server:", len(controller.servers), "| Netz:", controller.network, controller.networkInterface)
     print("Meldungen:", *messages or ["keine"], sep="\n  ")
+    print("Sprache:", controller.language, "| Liste:", *controller.servers, sep=" ")
     print("Hintergrundlast:", probes.background_mbps(controller.networkInterface, lambda: False), "Mbps")
     controller.shutdown()
     del qml

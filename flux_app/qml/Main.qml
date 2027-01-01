@@ -101,6 +101,7 @@ ApplicationWindow {
 
     About {
         id: about
+        backend: window.backend
         cornerRadius: window.framed ? 12 : 0
     }
 

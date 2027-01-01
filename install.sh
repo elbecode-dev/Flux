@@ -11,6 +11,14 @@ desktop="$data/applications/flux-app.desktop"
 icon="$data/icons/hicolor/scalable/apps/flux-app.svg"
 bin="$HOME/.local/bin/flux-app"
 
+# Meldungen auf Deutsch bei deutschem System, sonst Englisch.
+say() {
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+        de*) echo "$1" ;;
+        *) echo "$2" ;;
+    esac
+}
+
 refresh_menu() {
     update-desktop-database "$data/applications" 2>/dev/null || true
     kbuildsycoca6 2>/dev/null || true
@@ -20,18 +28,22 @@ if [[ "${1:-}" == "--uninstall" ]]; then
     rm -rf -- "$app_dir"
     rm -f -- "$desktop" "$icon" "$bin"
     refresh_menu
-    echo "Deinstalliert. Der Verlauf liegt weiterhin in $data/flux-app/history.db"
+    say "Deinstalliert. Der Verlauf liegt weiterhin in $data/flux-app/history.db" \
+        "Uninstalled. Your history is still in $data/flux-app/history.db"
     exit 0
 fi
 
 if ! /usr/bin/python3 -c 'import PyQt6.QtQml, PyQt6.QtQuick' 2>/dev/null; then
-    echo "PyQt6 fehlt. Arch/CachyOS:  sudo pacman -S python-pyqt6 qt6-declarative" >&2
-    echo "Auf anderen Distributionen am einfachsten das AppImage verwenden." >&2
+    say "PyQt6 fehlt. Arch/CachyOS:  sudo pacman -S python-pyqt6 qt6-declarative" \
+        "PyQt6 is missing. Arch/CachyOS:  sudo pacman -S python-pyqt6 qt6-declarative" >&2
+    say "Auf anderen Distributionen am einfachsten das AppImage verwenden." \
+        "On other distributions the AppImage is the easiest way." >&2
     exit 1
 fi
 
 if ! /usr/bin/python3 -c 'import sys; from PyQt6.QtCore import QT_VERSION; sys.exit(QT_VERSION < 0x060900)'; then
-    echo "Qt ist zu alt (6.9 oder neuer nötig). Bitte das AppImage verwenden." >&2
+    say "Qt ist zu alt (6.9 oder neuer nötig). Bitte das AppImage verwenden." \
+        "Qt is too old (6.9 or newer needed). Please use the AppImage." >&2
     exit 1
 fi
 
@@ -54,7 +66,8 @@ cat > "$desktop" <<EOF
 Type=Application
 Name=Flux
 GenericName=Internet Speed Test
-Comment=Download, Upload, Ping und Jitter messen
+Comment=Measure download, upload, ping and jitter
+Comment[de]=Download, Upload, Ping und Jitter messen
 Exec="$bin"
 Icon=flux-app
 Terminal=false
@@ -65,4 +78,5 @@ StartupWMClass=flux-app
 EOF
 
 refresh_menu
-echo "Fertig. »Flux« ist jetzt im Anwendungsmenü (oder im Terminal: flux-app)."
+say "Fertig. »Flux« ist jetzt im Anwendungsmenü (oder im Terminal: flux-app)." \
+    "Done. Flux is now in your application menu (or run: flux-app)."

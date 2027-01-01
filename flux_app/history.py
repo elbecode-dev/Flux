@@ -13,6 +13,7 @@ from pathlib import Path
 from PyQt6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, pyqtProperty, pyqtSignal
 
 from .engine import server_tag
+from .i18n import short_time
 from .report import grade, statistics_of
 
 
@@ -97,6 +98,12 @@ class HistoryModel(QAbstractListModel):
     def summary(self) -> dict:
         return statistics_of(self._rows)
 
+    def retranslate(self) -> None:
+        """Nach einem Sprachwechsel alle Zeilen neu formatieren."""
+        self.beginResetModel()
+        self.endResetModel()
+        self.countChanged.emit()
+
     def rowCount(self, parent=QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._rows)
 
@@ -115,7 +122,7 @@ class HistoryModel(QAbstractListModel):
         record = self._rows[index.row()]
         match self.ROLES[i]:
             case "date":
-                return datetime.fromtimestamp(record["ts"]).strftime("%d.%m. %H:%M")
+                return short_time(datetime.fromtimestamp(record["ts"]))
             case "tag":
                 return server_tag(record["server"])
             case "loaded":

@@ -52,9 +52,9 @@ QtObject {
             return Math.max(1, Math.round(seconds)) + " s";
         const minutes = seconds / 60;
         if (minutes < 90)
-            return Math.round(minutes) + " Min.";
+            return Math.round(minutes) + " " + qsTr("Min.");
         const hours = Math.floor(seconds / 3600);
         const rest = Math.round((seconds - hours * 3600) / 60);
-        return hours + " Std." + (rest > 0 ? " " + rest + " Min." : "");
+        return hours + " " + qsTr("Std.") + (rest > 0 ? " " + rest + " " + qsTr("Min.") : "");
     }
 }

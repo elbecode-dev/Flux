@@ -20,6 +20,8 @@ from dataclasses import dataclass, replace
 from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 
+from .i18n import tr
+
 USER_AGENT = "flux-app/1.0"
 LIBRESPEED_LIST = "https://librespeed.org/backend-servers/servers.php"
 
@@ -54,11 +56,12 @@ class HttpStatusError(MeasurementError):
     def __init__(self, status: int, retry_after: str | None = None):
         self.status = status
         if status != 429:
-            message = f"Server antwortet mit HTTP {status}"
+            message = tr("Server antwortet mit HTTP {status}").format(status=status)
         elif retry_after and retry_after.isdigit():
-            message = f"Server drosselt (429), erneut in ca. {-(-int(retry_after) // 60)} Min."
+            message = tr("Server drosselt (429), erneut in ca. {minutes} Min.").format(
+                minutes=-(-int(retry_after) // 60))
         else:
-            message = "Server drosselt (429), bitte später erneut"
+            message = tr("Server drosselt (429), bitte später erneut")
         super().__init__(message)
 
 
@@ -68,17 +71,17 @@ def describe(exc: Exception) -> str:
         case MeasurementError():
             return str(exc)
         case socket.gaierror():
-            return "DNS-Auflösung fehlgeschlagen, Internet verbunden?"
+            return tr("DNS-Auflösung fehlgeschlagen, Internet verbunden?")
         case TimeoutError():
-            return "Zeitüberschreitung"
+            return tr("Zeitüberschreitung")
         case ConnectionRefusedError():
-            return "Verbindung abgelehnt"
+            return tr("Verbindung abgelehnt")
         case ssl.SSLCertVerificationError():
-            return "Ungültiges TLS-Zertifikat"
+            return tr("Ungültiges TLS-Zertifikat")
         case ConnectionError() | http.client.RemoteDisconnected():
-            return "Verbindung vom Server getrennt"
+            return tr("Verbindung vom Server getrennt")
         case OSError():
-            return exc.strerror or "Netzwerkfehler"
+            return exc.strerror or tr("Netzwerkfehler")
     return str(exc) or type(exc).__name__
 
 
@@ -108,11 +111,12 @@ def _librespeed(name: str, base: str, down: str = "backend/garbage.php",
 
 
 def _download_only(name: str, url: str) -> Server:
-    return Server(name=f"{name}, nur ↓)", ping_url=url, down_urls=(url,), up_url=None,
+    return Server(name=name, ping_url=url, down_urls=(url,), up_url=None,
                   down_streams=2)  # Hetzner erlaubt max. 2 parallele Abrufe pro IP
 
 
 # Cloudflare limitiert große Einzelabrufe (ab ca. 10 MB) pro IP, kleinere bleiben erlaubt.
+# Durch Anycast antwortet überall auf der Welt ein Standort in der Nähe.
 CLOUDFLARE = Server(
     name="Cloudflare",
     ping_url="https://speed.cloudflare.com/",
@@ -123,14 +127,44 @@ CLOUDFLARE = Server(
     up_bytes=20_000_000,
 )
 
-# Deutsche Server, die nicht in der öffentlichen LibreSpeed-Liste stehen.
-GERMAN_EXTRA = (
+# Server, die nicht in der öffentlichen LibreSpeed-Liste stehen, je mit Ländercode.
+EXTRA = (
     # wilhelm.tel bedient nur wenige Verbindungen gleichzeitig; ab 3 Streams brechen die Werte ein.
-    _librespeed("DE · Hamburg (wilhelm.tel)", "https://speedtest.wtnet.de/", streams=2),
-    _librespeed("DE · Ulm (IN-Ulm)", "https://speedtest.in-ulm.de/", "garbage.php", "empty.php"),
-    _download_only("DE · Nürnberg (Hetzner", "https://nbg1-speed.hetzner.com/100MB.bin"),
-    _download_only("DE · Falkenstein, Sachsen (Hetzner", "https://fsn1-speed.hetzner.com/100MB.bin"),
+    ("DE", _librespeed("DE · Hamburg (wilhelm.tel)", "https://speedtest.wtnet.de/", streams=2)),
+    ("DE", _librespeed("DE · Ulm (IN-Ulm)", "https://speedtest.in-ulm.de/", "garbage.php", "empty.php")),
+    ("DE", _download_only("DE · Nürnberg (Hetzner)", "https://nbg1-speed.hetzner.com/100MB.bin")),
+    ("DE", _download_only("DE · Falkenstein (Hetzner)", "https://fsn1-speed.hetzner.com/100MB.bin")),
+    ("US", _download_only("US · Ashburn (Hetzner)", "https://ash-speed.hetzner.com/100MB.bin")),
+    ("US", _download_only("US · Hillsboro (Hetzner)", "https://hil-speed.hetzner.com/100MB.bin")),
+    ("SG", _download_only("SG · Singapore (Hetzner)", "https://sin-speed.hetzner.com/100MB.bin")),
 )
+
+# So heißen die Länder in der LibreSpeed-Liste.
+_COUNTRIES = dict(pair.split(":") for pair in (
+    "argentina:AR australia:AU austria:AT belgium:BE brazil:BR bulgaria:BG canada:CA chile:CL "
+    "china:CN croatia:HR denmark:DK england:GB estonia:EE finland:FI france:FR germany:DE "
+    "greece:GR hungary:HU iceland:IS india:IN indonesia:ID ireland:IE israel:IL italy:IT japan:JP "
+    "latvia:LV lithuania:LT luxembourg:LU mexico:MX netherlands:NL norway:NO poland:PL "
+    "portugal:PT romania:RO russia:RU serbia:RS singapore:SG slovakia:SK slovenia:SI spain:ES "
+    "sweden:SE switzerland:CH taiwan:TW turkey:TR ukraine:UA usa:US vietnam:VN"
+).split()) | {
+    "czech republic": "CZ", "hong kong": "HK", "new zealand": "NZ", "south africa": "ZA",
+    "south korea": "KR", "united kingdom": "GB", "united states": "US",
+    # Manche US-Einträge nennen nur den Bundesstaat.
+    "california": "US", "florida": "US", "illinois": "US", "michigan": "US", "nevada": "US",
+    "new jersey": "US", "ohio": "US", "oregon": "US", "texas": "US", "virginia": "US",
+    "washington": "US",
+}
+
+
+def _parse_name(name: str) -> tuple[str, str]:
+    """(Ländercode, Anzeigename) aus »Los Angeles, United States (1) (Clouvider)«."""
+    match = re.fullmatch(r"(.+?)\s*(?:\(\d+\)\s*)?\(([^()]+)\)", name.strip())
+    if match:
+        parts = [part.strip() for part in match[1].split(",")]
+        if len(parts) > 1 and (code := _COUNTRIES.get(parts[-1].lower())):
+            return code, f"{code} · {parts[0]} ({match[2]})"
+    return "", name
 
 
 def _connect(url: str) -> tuple[http.client.HTTPConnection, str]:
@@ -179,56 +213,57 @@ def _get_text(url: str) -> str:
 
 
 def discover_servers(
-    limit: int = 8, own: tuple[Server, ...] = ()
+    limit: int = 14, own: tuple[Server, ...] = ()
 ) -> tuple[list[tuple[Server, float | None]], str]:
-    """Eigene Server zuerst, dann alle öffentlichen nach Latenz sortiert.
+    """Eigene Server zuerst, dann die öffentlichen nach Latenz sortiert.
 
-    Von den internationalen Servern bleiben die `limit` schnellsten. Liefert zusätzlich eine
-    Warnung für die UI (leer, wenn alles geklappt hat).
+    Das Land verrät Cloudflare. Von dort bleiben die zehn schnellsten Server, dazu so viele aus
+    dem Ausland, dass es zusammen etwa `limit` sind, mindestens aber vier. Liefert zusätzlich
+    eine Warnung für die UI (leer, wenn alles geklappt hat).
     """
     cloudflare = CLOUDFLARE
+    home = ""
     try:
         trace = dict(
             line.split("=", 1)
             for line in _get_text("https://speed.cloudflare.com/cdn-cgi/trace").splitlines()
             if "=" in line
         )
+        home = trace.get("loc", "")
         if colo := trace.get("colo"):
             cloudflare = replace(CLOUDFLARE, name=f"Cloudflare · {colo}")
     except (OSError, http.client.HTTPException, MeasurementError):
         pass
 
     warning = ""
-    german = list(GERMAN_EXTRA)
-    international: list[Server] = []
+    servers: list[tuple[str, Server]] = list(EXTRA)
     try:
         for entry in json.loads(_get_text(LIBRESPEED_LIST)):
             base = entry["server"]
             if base.startswith("//"):
                 base = "https:" + base
-            name = entry["name"]
-            match = re.fullmatch(r"(.+?), Germany \((.+)\)", name)
-            if match:
-                name = f"DE · {match[1]} ({match[2]})"
+            country, name = _parse_name(entry["name"])
             server = _librespeed(name, base, entry["dlURL"], entry["ulURL"])
             host = urlsplit(server.ping_url).hostname
-            if all(urlsplit(s.ping_url).hostname != host for s in german):
-                (german if match else international).append(server)
+            if all(urlsplit(s.ping_url).hostname != host for _, s in EXTRA):
+                servers.append((country, server))
     except (OSError, http.client.HTTPException, MeasurementError, ValueError, KeyError) as exc:
-        warning = f"LibreSpeed-Liste nicht geladen: {describe(exc)}"
+        warning = tr("LibreSpeed-Liste nicht geladen: {error}").format(error=describe(exc))
 
-    candidates = [cloudflare, *german, *international, *own]
+    candidates = [cloudflare, *(s for _, s in servers), *own]
     with ThreadPoolExecutor(max_workers=32) as pool:
         latency = dict(zip(candidates, pool.map(lambda s: _quick_latency(s.ping_url), candidates)))
 
-    def reachable(servers: list[Server]) -> list[tuple[Server, float | None]]:
-        found = [(s, ms) for s in servers if (ms := latency[s]) is not None]
-        return sorted(found, key=lambda t: t[1])
+    def reachable(found: list[Server]) -> list[tuple[Server, float | None]]:
+        answered = [(s, ms) for s in found if (ms := latency[s]) is not None]
+        return sorted(answered, key=lambda t: t[1])
 
-    public = reachable([cloudflare, *german]) + reachable(international)[:limit]
+    near = reachable([s for country, s in servers if country == home and home])[:10]
+    abroad = reachable([s for country, s in servers if country != home or not home])
+    public = reachable([cloudflare]) + near + abroad[:max(4, limit - len(near))]
     public.sort(key=lambda t: t[1])
     if not public:
-        warning = "Kein Server erreichbar, Internet verbunden?"
+        warning = tr("Kein Server erreichbar, Internet verbunden?")
         public = [(cloudflare, None)]
     # Eigene Server bleiben auch dann sichtbar, wenn sie gerade nicht antworten.
     mine = sorted(((s, latency[s]) for s in own), key=lambda t: (t[1] is None, t[1] or 0))
@@ -411,16 +446,21 @@ _CITY_CODES = {
     "london": "LON", "poznan": "POZ", "belgrade": "BEG", "atlanta": "ATL", "chicago": "CHI",
     "denver": "DEN", "detroit": "DTW", "grand rapids": "GRR", "helsinki": "HEL",
     "las vegas": "LAS", "los angeles": "LAX", "new york": "NYC", "roma": "ROM", "tokyo": "TYO",
+    "ashburn": "IAD", "hillsboro": "HIO", "singapore": "SIN",
 }
+
+# Vorsilben eigener Server; »Eigener · « stand bis 1.1 im Verlauf.
+OWN_PREFIXES = ("⌂ ", "Eigener · ")
 
 
 def server_tag(name: str) -> str:
     """Kurzkürzel für die Verlaufstabelle, z. B. »FRA« oder »CF·FRA«."""
-    if name.startswith("Eigener · "):
-        return name.removeprefix("Eigener · ").replace(" ", "")[:6]
+    for prefix in OWN_PREFIXES:
+        if name.startswith(prefix):
+            return name.removeprefix(prefix).replace(" ", "")[:6]
     if name.startswith("Cloudflare"):
         return "CF·" + name.rpartition("· ")[2].strip()[:3].upper() if "·" in name else "CF"
-    city = re.split(r"[,(]", name.removeprefix("DE · "), maxsplit=1)[0].strip()
+    city = re.split(r"[,(]", re.sub(r"^[A-Z]{2} · ", "", name), maxsplit=1)[0].strip()
     plain = unicodedata.normalize("NFKD", city).encode("ascii", "ignore").decode().lower()
     return _CITY_CODES.get(plain) or (plain.replace(" ", "")[:3].upper() or "?")
 
@@ -432,7 +472,7 @@ def measure_latency(
     try:
         addresses = _resolve(server.ping_url)
     except OSError as exc:
-        raise MeasurementError(f"DNS-Auflösung fehlgeschlagen: {exc}") from exc
+        raise MeasurementError(tr("DNS-Auflösung fehlgeschlagen: {error}").format(error=exc)) from exc
 
     target = None
     for family, addr in addresses:
@@ -443,7 +483,7 @@ def measure_latency(
         except OSError:
             continue
     if target is None:
-        raise MeasurementError("Server nicht erreichbar")
+        raise MeasurementError(tr("Server nicht erreichbar"))
 
     samples: list[float] = []
     for n in range(PING_SAMPLES):
@@ -457,7 +497,7 @@ def measure_latency(
         time.sleep(0.08)
 
     if len(samples) < 3:
-        raise MeasurementError("Zu viele Timeouts bei der Ping-Messung")
+        raise MeasurementError(tr("Zu viele Timeouts bei der Ping-Messung"))
     jitter = statistics.fmean(abs(a - b) for a, b in zip(samples, samples[1:]))
     return Latency(statistics.median(samples), jitter, target)
 
@@ -519,9 +559,9 @@ def measure_throughput(
         transfer.close()
 
     if total == 0:
-        raise MeasurementError(transfer.last_error or "Keine Daten übertragen")
+        raise MeasurementError(transfer.last_error or tr("Keine Daten übertragen"))
     t0, b0 = base if base and now > base[0] else (start, 0)
     mbps = max(total - b0, 0) * 8 / (now - t0) / 1e6
     if mbps < 0.01:
-        raise MeasurementError(transfer.last_error or "Server hat die Übertragung gestoppt")
+        raise MeasurementError(transfer.last_error or tr("Server hat die Übertragung gestoppt"))
     return Throughput(mbps, loaded.result(start + WARMUP) if loaded else None)

@@ -9,6 +9,7 @@ from typing import Any
 from .history import data_dir
 
 DEFAULTS: dict[str, Any] = {
+    "language": "auto",  # "de", "en" oder "auto" (wie das System); umschaltbar im Über-Dialog
     "unit": "Mbps",  # "Mbps" oder "MB/s"; wird beim Umschalten in der App gespeichert
     "plan_download_mbps": 0,  # gebuchter Tarif; 0 = aus, sonst gestrichelte Soll-Linie im Graph
     "plan_upload_mbps": 0,
@@ -42,9 +43,16 @@ class Config:
         return "MB/s" if self.data.get("unit") == "MB/s" else "Mbps"
 
     @property
+    def language(self) -> str:
+        return str(self.data.get("language", "auto"))
+
+    @property
     def custom_servers(self) -> list[dict]:
         entries = self.data.get("custom_servers")
         return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+    def set_language(self, code: str) -> None:
+        self._set("language", code)
 
     def set_unit(self, unit: str) -> None:
         self._set("unit", unit)
